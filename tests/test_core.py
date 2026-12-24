@@ -147,8 +147,15 @@ def test_history_picks_clearest_month():
     assert m["2020-07"]["date"] is None and "定位不符" in r["rejected"]["2020-07-01"], r["rejected"]
     s = {q["date"]: q for q in r["scenes"]}
     assert r["events"]["2020"] == {"date": "2020-06-01", "before": "2020-05-05", "after": "2020-06-10"}
-    assert history.first_rain({"2020-03-01": 300, "2020-05-01": 60, "2020-05-02": None, "2020-05-03": 45, "2020-06-01": 200}) == {"2020": "2020-05-03"}
+    assert history.first_rain({"2020-03-01": 300, "2020-03-02": 0, "2020-03-03": 0, "2020-04-29": 0, "2020-04-30": 0, "2020-05-01": 60, "2020-05-02": None, "2020-05-03": 45, "2020-06-01": 200}) == {"2020": "2020-05-03"}
     assert s["2020-04-15"]["cover"] == 0 and .2 < s["2020-06-10"]["cover"] < .4, s["2020-06-10"]
+
+
+def test_false_shadow():
+    s = np.full((50, 50), 6); s[:20] = 3
+    assert core.usable(s, s > 0).all()                       # 無雲卻有雲影：保留
+    s[30:40] = 9
+    assert core.usable(s, s > 0).sum() == 50 * 20            # 有雲：雲與雲影都剔除
 
 
 def test_config():

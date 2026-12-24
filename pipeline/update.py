@@ -132,7 +132,7 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
             continue
         try:
             scl, seen = mosaic(items, "scl", g, reader, True)
-            ok = seen & ~np.isin(scl, core.BAD_SCL)
+            ok = core.usable(scl, seen)
             area = around if mask is not None else np.ones(shape, bool)
             if ok[area].mean() < cfg["min_clear"]:
                 checked.add(day); continue

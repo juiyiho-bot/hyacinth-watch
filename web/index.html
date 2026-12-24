@@ -18,9 +18,10 @@
 <main>
   <aside>
     <div class="tabs" role="tablist">
-      <button role="tab" data-tab="cmp" aria-selected="true">影像比對</button><button role="tab" data-tab="chg" aria-selected="false">變化篩選</button><button role="tab" data-tab="list" aria-selected="false">巡查清單 <span id="nList">0</span></button>
+      <button role="tab" data-tab="cmp" aria-selected="true">比對</button><button role="tab" data-tab="chg" aria-selected="false">變化</button><button role="tab" data-tab="ten" aria-selected="false">十年洪水</button><button role="tab" data-tab="list" aria-selected="false">清單 <span id="nList">0</span></button>
     </div>
     <section id="tab-cmp">
+      <div class="seg" id="modeRow"><button data-mode="near" aria-pressed="true">近一年</button><button data-mode="hist" aria-pressed="false">十年逐月</button></div>
       <div class="pair">
         <label><i class="a">A</i> 左側日期<select id="dateA"></select></label>
         <label><i class="b">B</i> 右側日期<select id="dateB"></select></label>
@@ -47,6 +48,17 @@
       <label class="range">最小面積 <output id="oMin"></output><input type="range" id="minA" min="200" max="10000" step="100" value="1000"></label>
       <button id="scan" class="main">篩選變化區塊</button>
       <div id="patches"></div>
+    </section>
+    <section id="tab-ten" hidden>
+      <div id="tenBox">
+        <h2>逐月覆蓋率（%）</h2>
+        <p class="hint">每月挑一張河面雲最少的影像。空白是整月沒有合格影像，<b class="ev">框線</b>是當年第一場大雨的月份。點格子可看影像。</p>
+        <div id="heat"></div>
+        <h2>每年第一場大雨前後</h2>
+        <p class="hint">日期由再分析雨量估計：4 月起首次三日累積達 100 毫米，不是測站或災情紀錄。前後各取最接近的清楚影像。</p>
+        <div id="events"></div>
+      </div>
+      <p id="tenNone" class="hint" hidden>這個河段還沒有十年影像。</p>
     </section>
     <section id="tab-list" hidden>
       <p class="hint">現場確認物種後記在這裡，匯出的紀錄可用來校正判釋門檻。清單只存在這台裝置的瀏覽器，請記得匯出。</p>
@@ -87,6 +99,9 @@
     <li>只在水域範圍內判釋。NDVI 與 FAI 同時達門檻者為漂浮植生，再依 NDVI 分稀疏與濃密；其餘 MNDWI &gt; 0 為水面。</li>
     <li>覆蓋率 ＝ 漂浮植生面積 ÷ 範圍內沒有被雲遮住的面積。</li>
   </ol>
+  <h3>十年逐月影像</h3>
+  <p>2017 年起每月挑一張河面可觀測範圍最大的合格影像，至少要看得到五成河面。監測範圍逐年以前後各一年的影像計算，跟著河道變遷調整。雨量採 Open-Meteo 歷史天氣（ERA5 系列再分析，CC BY 4.0），解析度約 10 至 25 公里，會低估局部豪雨。</p>
+  <p>大雨後覆蓋率下降，代表漂浮植生離開或沉沒，也可能是人工清除；影像無法分辨原因，也無法證明它造成淹水。</p>
   <h3>解讀限制</h3>
   <ul>
     <li>判釋結果是「漂浮植生」，不等於布袋蓮。大萍、荷花、水面藻華、高灘地草生都可能被納入，物種須現場確認。</li>

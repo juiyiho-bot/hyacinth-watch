@@ -7,6 +7,14 @@ R = 6378137.0
 RANGES = {"ndvi": (-0.4, 1.0), "fai": (-0.1, 0.4), "mndwi": (-1.0, 1.0)}
 # Sentinel-2 SCL：0 缺值 1 飽和 3 雲影 8/9 雲 10 卷雲 11 雪
 BAD_SCL = (0, 1, 3, 8, 9, 10, 11)
+
+
+def usable(scl, seen):
+    """可用像元。範圍內幾乎沒有雲時，SCL 的「雲影」多半是把深色水面認錯，予以保留。"""
+    bad = BAD_SCL if np.isin(scl, (8, 9, 10)).mean() > .005 else tuple(v for v in BAD_SCL if v != 3)
+    return seen & ~np.isin(scl, bad)
+
+
 OTHER, WATER, SPARSE, DENSE = 1, 2, 3, 4
 L_RED, L_NIR, L_SWIR = 664.6, 832.8, 1613.7
 

@@ -12,6 +12,7 @@ import core, update
 
 COLLECTIONS = ("sentinel-2-c1-l2a", "sentinel-2-l2a")   # 前者缺的日期才用後者
 MIN_CLEAR, TRIES = 0.5, 4
+VERSION = 2                                 # 雲遮罩規則的版本，改規則時加 1
 RAIN_DAYS, RAIN_MM, NEAR = 3, 100, 75      # 每年 4 月起首次三日累積達 100 毫米；前後各找 75 天內的影像
 
 
@@ -65,15 +66,15 @@ def reference(folder, meta):
 
 def clear_share(items, g, around, reader):
     scl, seen = update.mosaic(items, "scl", g, reader, True)
-    ok = seen & ~np.isin(scl, core.BAD_SCL)
+    ok = core.usable(scl, seen)
     return float(ok[around].mean()), ok
 
 
 def load(items, ok, g, reader):
     b = {}
-    for name in update.BANDS:
-        b[name], m = update.mosaic(items, name, g, reader)
-        ok = ok & m
+    with ThreadPoolExecutor(5) as pool:
+        for name, (v, m) in zip(update.BANDS, pool.map(lambda n: update.mosaic(items, n, g, reader), update.BANDS)):
+            b[name] = v; ok = ok & m
     return b, ok
 
 
@@ -86,6 +87,9 @@ def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, 
         old = {}
     clear, scenes = old.get("clear", {}), {s["date"]: s for s in old.get("scenes", [])}
     rejected = old.get("rejected", {})
+    prior = clear if old and old.get("version") != VERSION else {}
+    if prior:                                # 規則改過：雲量全部重算，有變動的影像重抓
+        clear, rejected, old = {}, {}, {}
     rivers = update.load_mask(site["id"], g)
     reach = site.get("corridor_m", cfg["corridor_m"]) / 10
     dist = nd.distance_transform_edt(~rivers); around, keep = dist <= reach, dist <= reach + 15
@@ -100,6 +104,11 @@ def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, 
     with ThreadPoolExecutor(12) as pool:
         clear.update({d: c for d, c in pool.map(check, todo) if c is not None})
     print(f"  候選 {len(days)} 日，河面可觀測達五成 {sum(c >= MIN_CLEAR for c in clear.values())} 日")
+    for d in [d for d in prior if d in scenes and abs(clear.get(d, -1) - prior[d]) > .002]:
+        del scenes[d]
+    for s in scenes.values():
+        if not old:
+            s["why"] = []
     ref, dark = reference(folder, meta)
 
     def take(d, why):
@@ -147,6 +156,11 @@ def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, 
         pairs[y] = {"date": e, "before": before, "after": after}
 
     # 監測範圍逐年計算：用前後各一年的影像，跟著河道變遷走
+    for d in [d for d in scenes if not scenes[d]["why"]]:   # 不再被選用
+        del scenes[d]
+    for f in hist.glob("20*_*"):
+        if f.name[:10] not in scenes:
+            f.unlink()
     ordered = [scenes[d] for d in sorted(scenes)]; domains = {}
     arr = {s["date"]: np.array(Image.open(hist / f"{s['date']}_idx.png")) for s in ordered}
     for y in sorted({s["date"][:4] for s in ordered}):
@@ -161,7 +175,7 @@ def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, 
                 s.update(core.stats(arr[s["date"]], dom, cfg, g["px_m2"]))
                 if s["clear"] < MIN_CLEAR:
                     s["cover"] = None
-    res = {"grid": g, "domains_m2": domains, "months": months, "scenes": ordered, "rejected": rejected, "clear": clear, "events": pairs}
+    res = {"version": VERSION, "grid": g, "domains_m2": domains, "months": months, "scenes": ordered, "rejected": rejected, "clear": clear, "events": pairs}
     hf.write_text(json.dumps(res, ensure_ascii=False), "utf-8")
     print(f"  選出 {sum(bool(m['date']) for m in months.values())}／{len(months)} 個月，剔除 {len(rejected)} 張")
     return res
