@@ -99,7 +99,7 @@ def main(shp):
         names = list(s["rivers"])
         if extra.exists():
             more = json.loads(extra.read_text("utf-8"))["features"]; feats += more
-            names += [f["properties"]["river"] for f in more]
+            names += dict.fromkeys(f["properties"]["river"] for f in more)
         gj = {"type": "FeatureCollection", "features": feats}
         if not feats:
             print(s["name"], "圖資中找不到", s["rivers"]); continue

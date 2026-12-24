@@ -116,6 +116,9 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
     g = core.grid_for(site["bbox"])
     old = json.loads(meta_f.read_text("utf-8")) if meta_f.exists() else {}
     stale = old.get("method") != METHOD and any(not s["img"] for s in old.get("scenes", []))
+    remask = bool(old) and old.get("domain_type") == "auto" and mask is not None   # 後來才補上河道範圍
+    if remask:
+        old["checked"] = [s["date"] for s in old["scenes"]]
     if old.get("grid") != g or stale:  # 範圍改過，或方法改過而舊影像已移除無法重算：重來
         old = {}
     scenes = {s["date"]: s for s in old.get("scenes", [])}
@@ -165,7 +168,9 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
             s["bad"] = bad[s["date"]]; continue
         ndvi, _, mndwi, ok = core.decode(np.array(Image.open(folder / f"{s['date']}_idx.png")))
         n_ok += ok; n_w += ok & (mndwi > 0) & (ndvi < cfg["ndvi_sparse"])
-    if mask is not None:
+    if mask is not None and site.get("fixed"):   # 窄而固定的人工渠道：直接用描繪範圍
+        domain, kind = mask, "polygon"
+    elif mask is not None:
         domain, kind = core.river_domain(n_ok, n_w, mask, reach, cfg["water_freq"], cfg["min_obs"]), "observed"
     else:
         domain, kind = core.water_domain(n_ok, n_w, cfg["water_freq"], cfg["min_obs"]), "auto"

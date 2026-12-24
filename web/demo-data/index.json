@@ -1,11 +1,11 @@
 {
  "demo": true,
- "generated": "2026-12-24T04:04+00:00",
+ "generated": "2026-12-24T06:37+00:00",
  "settings": {
   "lookback_days": 365,
   "max_tile_cloud": 60,
   "min_clear": 0.7,
-  "max_images": 60,
+  "max_images": 40,
   "water_freq": 0.2,
   "min_obs": 3,
   "ndvi_sparse": 0.3,
@@ -137,7 +137,7 @@
   },
   {
    "id": "jiangjun",
-   "name": "將軍溪",
+   "name": "將軍溪（下游）",
    "area": "臺南市",
    "bbox": [
     120.083,
@@ -147,6 +147,21 @@
    ],
    "note": "2026 年 6 月大雨後布袋蓮沖至出海口潟湖，市府在上游打撈約 1,200 噸。",
    "source": "https://www.ctee.com.tw/news/20260611701117-431401",
+   "count": 0,
+   "domain_m2": null
+  },
+  {
+   "id": "madou",
+   "name": "將軍溪上游（麻豆排水）",
+   "area": "臺南市",
+   "bbox": [
+    120.172,
+    23.165,
+    120.3,
+    23.255
+   ],
+   "note": "2026 年 4 月麻豆、下營段即出現大面積布袋蓮，6 月大雨後沖往下游。河道圖資未收錄，由衛星影像描繪匯流口往上游約 9.7 公里。更上游河面長年為綠色、看不到水面，未納入統計。",
+   "source": "https://www.cna.com.tw/news/aloc/202606110097.aspx",
    "count": 0,
    "domain_m2": null
   }

@@ -168,7 +168,7 @@ def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, 
         for d, a in arr.items():
             if abs(int(d[:4]) - int(y)) <= 1:
                 nv, _, w, ok = core.decode(a); n_ok += ok; n_w += ok & (w > 0) & (nv < cfg["ndvi_sparse"])
-        dom = core.river_domain(n_ok, n_w, rivers, reach, cfg["water_freq"], cfg["min_obs"])
+        dom = rivers if site.get("fixed") else core.river_domain(n_ok, n_w, rivers, reach, cfg["water_freq"], cfg["min_obs"])
         Image.fromarray((dom * 255).astype(np.uint8)).save(hist / f"domain_{y}.png"); domains[y] = int(dom.sum()) * g["px_m2"]
         for s in ordered:
             if s["date"][:4] == y:

@@ -7,7 +7,7 @@ const LAYERS = { cls: ['漂浮植生判釋', '分類結果'], rgb: ['自然色',
 const CLS = [null, [201, 190, 168], [120, 178, 214], [240, 130, 205], [168, 16, 140]], CLSN = ['無觀測', '裸地或其他', '水面', '漂浮植生（稀疏）', '漂浮植生（濃密）'];
 const RAMP = { ndvi: [[-.2, [40, 80, 140]], [.1, [222, 214, 190]], [.4, [150, 190, 90]], [.85, [10, 80, 40]]], fai: [[-.05, [30, 60, 120]], [.02, [235, 232, 240]], [.12, [214, 120, 200]], [.32, [110, 10, 95]]] };
 const rampAt = (k, v) => { const r = RAMP[k]; let i = 1; while (i < r.length - 1 && v > r[i][0]) i++; const t = Math.min(1, Math.max(0, (v - r[i - 1][0]) / (r[i][0] - r[i - 1][0]))); return r[i - 1][1].map((c, j) => c + (r[i][1][j] - c) * t); };
-const S = { index: null, root: '', site: null, a: null, b: null, layer: 'cls', th: null, split: 50, op: 1, view: null, poly: null, draw: null, domain: null, base0: null, series: [], kind: 'grow', mode: 'near', near: null, hist: null, found: [], hi: null, list: [], cache: new Map(), tiles: new Map(), custom: false };
+const S = { index: null, root: '', site: null, a: null, b: null, layer: 'cls', th: null, split: 50, op: 1, view: null, poly: null, draw: null, domain: null, base0: null, series: [], kind: 'grow', mode: 'near', near: null, hist: null, found: [], hi: null, list: [], cache: new Map(), tiles: new Map(), custom: false, play: null };
 const cv = $('cv'), cx = cv.getContext('2d');
 
 // ---- 資料 ----
@@ -27,7 +27,11 @@ async function domOf(date) {
   return S.cache.get(k);
 }
 async function idx(date) {
-  const k = need() + date; if (!S.cache.has(k)) S.cache.set(k, bitmapData(dir() + date + '_idx.png').then(d => d.data));
+  const k = need() + date;
+  if (!S.cache.has(k)) {
+    const old = [...S.cache.keys()].filter(q => !q.includes('dom')); if (old.length > 20) S.cache.delete(old[0]);   // 播放十年影像時控制記憶體
+    S.cache.set(k, bitmapData(dir() + date + '_idx.png').then(d => d.data));
+  }
   try { return await S.cache.get(k); } catch (e) { S.cache.delete(k); throw e; }
 }
 async function picture(date, layer) {
@@ -47,6 +51,7 @@ async function picture(date, layer) {
 }
 let tick = 0;
 async function refresh() {
+  if (S.play) { S.play.frames.clear(); return frame(S.play.i); }
   if (!S.a) return;
   const n = ++tick;
   try {
@@ -62,7 +67,7 @@ async function refresh() {
 function kpi([a, b]) {
   const box = $('kpi'); box.replaceChildren();
   const d = a.cover == null || b.cover == null ? null : (b.cover - a.cover) * 100;
-  for (const [t, v] of [['B 期覆蓋率', pct(b.cover)], ['較 A 期', d == null ? '–' : (d > 0 ? '+' : '') + d.toFixed(1) + ' 百分點'], ['B 期漂浮植生', ha(b.veg_m2)], ['B 期可觀測', (b.clear * 100).toFixed(0) + '%']]) { const s = el('span', t); s.prepend(el('b', v)); box.append(s); }
+  for (const [t, v] of [[S.play ? '本期覆蓋率' : 'B 期覆蓋率', pct(b.cover)], [S.play ? '較前一期' : '較 A 期', d == null ? '–' : (d > 0 ? '+' : '') + d.toFixed(1) + ' 百分點'], [S.play ? '本期漂浮植生' : 'B 期漂浮植生', ha(b.veg_m2)], [S.play ? '本期可觀測' : 'B 期可觀測', (b.clear * 100).toFixed(0) + '%']]) { const s = el('span', t); s.prepend(el('b', v)); box.append(s); }
 }
 function setDomain() {
   const g = S.site.grid;
@@ -74,7 +79,7 @@ function edge() {
   for (let i = 0; i < m.length; i++) { const X = i % g.w; if (m[i] && (!m[i - 1] || !m[i + 1] || !m[i - g.w] || !m[i + g.w] || !X || X === g.w - 1)) im.data.set([255, 210, 63, 255], i * 4); }
   x.putImageData(im, 0, 0); S.edge = c;
   const n = m.reduce((s, v) => s + (v ? 1 : 0), 0) * g.px_m2;
-  const z = S.poly ? null : S.sum; $('domainHint').textContent = (S.poly ? '使用你圈繪或匯入的範圍，' : S.mode === 'hist' ? `${S.b ? S.b.slice(0, 4) : ''} 年的監測範圍，` : S.site.domain_type === 'observed' ? '以近一年實測水面定出的範圍，' : S.site.domain_type === 'polygon' ? '使用河段設定的水域範圍，' : '依歷次水面自動推估，建議改用圈繪範圍，') + ha(n) + '。' + (z ? `河川：${z.rivers.join('、')}。` : '');
+  const z = S.poly ? null : S.sum; $('domainHint').textContent = (S.poly ? '使用你圈繪或匯入的範圍，' : S.site.domain_type === 'polygon' && S.site.id !== 'demo' ? '固定的渠道範圍，' : S.mode === 'hist' ? `${S.b ? S.b.slice(0, 4) : ''} 年的監測範圍，` : S.site.domain_type === 'observed' ? '以近一年實測水面定出的範圍，' : S.site.domain_type === 'polygon' ? '使用河段設定的水域範圍，' : '依歷次水面自動推估，建議改用圈繪範圍，') + ha(n) + '。' + (z ? `河川：${z.rivers.join('、')}。` : '');
   $('polyRow').hidden = !S.poly;
 }
 async function recalc() {
@@ -88,7 +93,7 @@ async function recalc() {
 const defaults = () => { S.th = { ...S.index.settings }; $('thS').value = S.th.ndvi_sparse; $('thD').value = S.th.ndvi_dense; $('thF').value = S.th.fai_min; labels(); };
 const labels = () => { $('oS').textContent = S.th.ndvi_sparse.toFixed(2); $('oD').textContent = S.th.ndvi_dense.toFixed(2); $('oF').textContent = S.th.fai_min.toFixed(3); };
 async function openSite(id) {
-  tick++; S.a = S.b = S.pa = S.pb = null; S.poly = null; endDraw(); $('pop').hidden = true; S.cache.clear(); S.edge = null; S.river = null; S.sum = null; S.site = null; S.found = []; showPatches(null); S.near = S.hist = null; S.mode = 'near'; modeUI(); ten(); $('empty').hidden = true; $('panel').hidden = false; $('demoBar').textContent = id === 'demo' ? '模擬示範資料：這個河段、影像與數值都是電腦產生的，不是實際觀測。' : '這裡是實際河段的水域範圍。衛星影像要完成部署並執行首次更新後才會出現。'; $('tagA').textContent = $('tagB').textContent = ''; $('legend').hidden = false; $('swipe').hidden = false;
+  closePlay(false); tick++; S.a = S.b = S.pa = S.pb = null; S.poly = null; endDraw(); $('pop').hidden = true; S.cache.clear(); S.edge = null; S.river = null; S.sum = null; S.site = null; S.found = []; showPatches(null); S.near = S.hist = null; S.mode = 'near'; modeUI(); ten(); $('empty').hidden = true; $('panel').hidden = false; $('demoBar').textContent = id === 'demo' ? '模擬示範資料：這個河段、影像與數值都是電腦產生的，不是實際觀測。' : '這裡是實際河段的水域範圍。衛星影像要完成部署並執行首次更新後才會出現。'; $('tagA').textContent = $('tagB').textContent = ''; $('legend').hidden = false; $('swipe').hidden = false; $('playOpen').hidden = false;
   const row = S.index.sites.find(s => s.id === id);
   let river = null, sum = null;
   if (id !== 'demo') try { const r = await fetch(`masks/${id}.geojson`, { cache: 'no-cache' }); if (r.ok) { const gj = await r.json(); river = H.polygonsOf(gj); sum = gj.summary || null; } } catch {}
@@ -96,7 +101,7 @@ async function openSite(id) {
   // 還沒有影像的河段：先顯示水域範圍圖
   const none = t => {
     S.site = { ...row, grid: H.gridFor(row.bbox), scenes: [], domain_type: 'polygon' }; S.series = []; S.river = river; S.sum = sum; S.base0 = river ? H.rasterize(river, S.site.grid) : new Uint8Array(S.site.grid.w * S.site.grid.h); S.custom = false;
-    $('empty').replaceChildren(el('b', row.name), el('div', t), el('div', row.note)); $('empty').hidden = false; $('panel').hidden = true; $('kpi').replaceChildren(); $('chart').replaceChildren(); $('chartNote').textContent = '尚無影像'; $('legend').hidden = true; $('swipe').hidden = true; $('attr').textContent = S.index.demo ? '水域範圍：河道圖資' : '水域範圍：河道圖資 · 底圖：內政部國土測繪中心';
+    $('empty').replaceChildren(el('b', row.name), el('div', t), el('div', row.note)); $('empty').hidden = false; $('panel').hidden = true; $('kpi').replaceChildren(); $('chart').replaceChildren(); $('chartNote').textContent = '尚無影像'; $('legend').hidden = true; $('swipe').hidden = true; $('playOpen').hidden = true; $('attr').textContent = S.index.demo ? '水域範圍：河道圖資' : '水域範圍：河道圖資 · 底圖：內政部國土測繪中心';
     for (const k of ['dateA', 'dateB']) $(k).replaceChildren(); chgHint(); setDomain(); home();
   };
   if (!row.count) return none('這個河段還沒有影像。執行首次更新後就會出現。');
@@ -111,6 +116,7 @@ async function openSite(id) {
 }
 // 換成近一年或十年的影像清單；want 指定要看的兩個日期
 async function setMode(mode, want) {
+  closePlay(false);
   if (mode === S.mode && !want) return;
   if (mode !== S.mode) { S.mode = mode; S.site = mode === 'hist' ? { ...S.near, scenes: S.hist.scenes } : S.near; S.poly = null; modeUI(); await start(null, want); }
   else { [S.a, S.b] = want; $('dateA').value = S.a; $('dateB').value = S.b; S.found = []; S.hi = null; showPatches(null); chgHint(); $('pop').hidden = true; await refresh(); }
@@ -126,14 +132,16 @@ async function start(none, want) {
   setDomain(); if (!want || !S.view) home(); chgHint(); await refresh();
 }
 const chgHint = () => { $('chgHint').textContent = S.a ? `比較 ${S.a}（A）到 ${S.b}（B），找出水域內漂浮植生新增或消退的相連區塊。` : ''; };
-function setDate(k, d) { S[k] = d; $(k === 'a' ? 'dateA' : 'dateB').value = d; S.found = []; S.hi = null; showPatches(null); chgHint(); $('pop').hidden = true; refresh(); }
+function setDate(k, d) {
+  if (S.play) { const i = S.play.list.findIndex(s => s.date === d); if (i >= 0) { pause(); frame(i); } return; }
+  S[k] = d; $(k === 'a' ? 'dateA' : 'dateB').value = d; S.found = []; S.hi = null; showPatches(null); chgHint(); $('pop').hidden = true; refresh(); }
 
 // ---- 地圖 ----
 const size = () => [cv.clientWidth, cv.clientHeight];
 const toS = (x, y) => { const [w, h] = size(), v = S.view; return [w / 2 + (x - v.x) / v.r, h / 2 - (y - v.y) / v.r]; };
 const toW = (x, y) => { const [w, h] = size(), v = S.view; return [v.x + (x - w / 2) * v.r, v.y - (y - h / 2) * v.r]; };
-function home() { if (!S.site) return; const g = S.site.grid, [w, h] = size(); S.view = { x: g.x0 + g.w * g.res / 2, y: g.y0 - g.h * g.res / 2, r: Math.max(g.w * g.res / w, g.h * g.res / h) * 1.02 }; paint(); }
-function zoom(f, sx, sy) { if (!S.view) return; const [w, h] = size(); sx ??= w / 2; sy ??= h / 2; const p = toW(sx, sy); S.view.r = Math.min(200, Math.max(.4, S.view.r * f)); const q = toW(sx, sy); S.view.x += p[0] - q[0]; S.view.y += p[1] - q[1]; paint(); }
+function home() { if (!S.site) return; const g = S.site.grid, [w, h] = size(); S.view = { x: g.x0 + g.w * g.res / 2, y: g.y0 - g.h * g.res / 2, r: Math.max(g.w * g.res / w, g.h * g.res / h) * 1.02, fit: true }; paint(); }
+function zoom(f, sx, sy) { if (!S.view) return; const [w, h] = size(); sx ??= w / 2; sy ??= h / 2; S.view.fit = false; const p = toW(sx, sy); S.view.r = Math.min(200, Math.max(.4, S.view.r * f)); const q = toW(sx, sy); S.view.x += p[0] - q[0]; S.view.y += p[1] - q[1]; paint(); }
 const HALF = Math.PI * 6378137;
 function drawTiles(w, h) {
   const z = Math.max(7, Math.min(19, Math.round(Math.log2(2 * HALF / 256 / S.view.r)))), t = 2 * HALF / 2 ** z, [x0, y0] = toW(0, 0), [x1, y1] = toW(w, h);
@@ -150,7 +158,7 @@ function draw() {
   const [w, h] = size(), k = devicePixelRatio || 1; if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
   cx.setTransform(k, 0, 0, k, 0, 0); cx.clearRect(0, 0, w, h); if (!S.site || !S.view) return;
   if ($('showBase').checked && !S.index.demo) drawTiles(w, h);
-  const g = S.site.grid, [x, y] = toS(g.x0, g.y0), W = g.w * g.res / S.view.r, Hh = g.h * g.res / S.view.r, sx = w * S.split / 100;
+  const g = S.site.grid, [x, y] = toS(g.x0, g.y0), W = g.w * g.res / S.view.r, Hh = g.h * g.res / S.view.r, sx = S.play ? 0 : w * S.split / 100;
   cx.imageSmoothingEnabled = false;
   for (const [im, l, r] of [[S.pa, 0, sx], [S.pb, sx, w]]) if (im) { cx.save(); cx.beginPath(); cx.rect(l, 0, r - l, h); cx.clip(); cx.globalAlpha = S.op; cx.drawImage(im, x, y, W, Hh); cx.restore(); }
   if (S.edge && $('showDomain').checked) cx.drawImage(S.edge, x, y, W, Hh);
@@ -162,7 +170,7 @@ function draw() {
   cx.lineWidth = 3; cx.strokeStyle = '#ffd23f';
   if (S.poly) for (const p of S.poly) for (const r of p) { path(r, true); cx.stroke(); }
   if (S.draw) { path(S.draw); cx.stroke(); cx.fillStyle = '#3d2b7a'; for (const p of S.draw) { const q = toS(...p); cx.beginPath(); cx.arc(q[0], q[1], 5, 0, 7); cx.fill(); } }
-  if (S.a) { cx.fillStyle = '#fff'; cx.fillRect(sx - 1.5, 0, 3, h); }
+  if (S.a && !S.play) { cx.fillStyle = '#fff'; cx.fillRect(sx - 1.5, 0, 3, h); }
   const lat = H.toLL(S.view.x, S.view.y)[1], gm = S.view.r * Math.cos(lat * Math.PI / 180), len = [50, 100, 200, 500, 1000, 2000, 5000, 1e4].find(m => m / gm > 60) || 2e4;
   cx.fillStyle = '#fff'; cx.fillRect(12, h - 52, len / gm + 12, 26); cx.fillStyle = '#221b3a'; cx.fillRect(18, h - 32, len / gm, 2); cx.font = '13px sans-serif'; cx.textAlign = 'left'; cx.textBaseline = 'alphabetic'; cx.fillText(len < 1000 ? len + ' m' : len / 1000 + ' km', 18, h - 37);
 }
@@ -171,7 +179,7 @@ const ptr = new Map(); let moved = 0;
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.offsetX, e.offsetY]); if (ptr.size === 1) moved = 0; });
 cv.addEventListener('pointermove', e => {
   const p = ptr.get(e.pointerId); if (!p || !S.view) return; const n = [e.offsetX, e.offsetY], d = [n[0] - p[0], n[1] - p[1]];
-  if (ptr.size === 1) { moved += Math.abs(d[0]) + Math.abs(d[1]); S.view.x -= d[0] * S.view.r; S.view.y += d[1] * S.view.r; }
+  S.view.fit = false; if (ptr.size === 1) { moved += Math.abs(d[0]) + Math.abs(d[1]); S.view.x -= d[0] * S.view.r; S.view.y += d[1] * S.view.r; }
   else { moved = 99; const o = [...ptr].find(([i]) => i !== e.pointerId)[1], l0 = Math.hypot(p[0] - o[0], p[1] - o[1]), l1 = Math.hypot(n[0] - o[0], n[1] - o[1]); if (l1 > 5) zoom(l0 / l1, o[0], o[1]); }
   ptr.set(e.pointerId, n); if (moved > 5) $('pop').hidden = true; paint();
 });
@@ -205,7 +213,7 @@ function chart() {
   const m = new Date(t0); m.setUTCDate(1); const step = Math.max(1, Math.ceil((t1 - t0) / 2.63e9 / (w / 62))); let px = -99;
   const long = t1 - t0 > 1e11; if (long) for (let y = m.getUTCFullYear() + 1; Date.UTC(y, 0) < t1; y++) { const x = X(Date.UTC(y, 0)); if (x < w - 20 && x > 50) N('text', { x, y: 143, 'text-anchor': 'middle' }, y); }
   for (let i = 0; i < 400 && !long; i++) { m.setUTCMonth(m.getUTCMonth() + step); if (+m > t1) break; const x = X(+m); if (x - px < 52 || x > w - 30) continue; px = x; N('text', { x, y: 143, 'text-anchor': 'middle' }, (m.getUTCMonth() ? '' : m.getUTCFullYear() + '/') + (m.getUTCMonth() + 1) + '月'); }
-  for (const [k, c] of [[S.a, 'var(--a)'], [S.b, 'var(--b)']]) if (k) N('line', { x1: X(T({ date: k })), x2: X(T({ date: k })), y1: 6, y2: 118, stroke: c, 'stroke-width': 3 });
+  for (const [k, c] of [[S.play ? null : S.a, 'var(--a)'], [S.b, 'var(--b)']]) if (k) N('line', { x1: X(T({ date: k })), x2: X(T({ date: k })), y1: 6, y2: 118, stroke: c, 'stroke-width': 3 });
   if (S.mode === 'hist') for (const e of Object.values(S.hist.events || {})) { const x = X(T(e)); if (x >= 44) N('line', { x1: x, x2: x, y1: 14, y2: 118, stroke: '#0b63ce', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }); }
   N('path', { class: 'l', d: d.map((q, i) => (i ? 'L' : 'M') + X(T(q)).toFixed(1) + ' ' + Y(q.cover).toFixed(1)).join('') });
   for (const q of d) { N('circle', { cx: X(T(q)), cy: Y(q.cover), r: 5 }); const c = N('circle', { class: 'hit', cx: X(T(q)), cy: Y(q.cover), r: 13 }); const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = `${q.date} 覆蓋率 ${pct(q.cover)}，可觀測 ${Math.round(q.clear * 100)}%`; c.append(t); c.addEventListener('click', () => S.site.scenes.some(z => z.date === q.date && z.img && !z.bad) ? setDate('b', q.date) : say('這一期的影像已移除，只保留統計值。')); }
@@ -237,6 +245,46 @@ const heatOn = () => { for (const b of $('heat').querySelectorAll('button')) b.c
 function pickHist(date) {
   const im = S.hist.scenes.filter(s => s.cover != null), i = im.findIndex(s => s.date === date);
   setMode('hist', [S.mode === 'hist' && S.b !== date ? S.b : im[i ? i - 1 : 1].date, date].sort());
+}
+// ---- 逐月播放 ----
+const playable = () => S.site.scenes.filter(s => s.img && !s.bad && s.cover != null && (!s.why || s.why.includes('month')));
+function frameOf(i) {
+  const p = S.play, d = p.list[i].date;
+  if (!p.frames.has(d)) { if (p.frames.size > 12) p.frames.delete(p.frames.keys().next().value); p.frames.set(d, picture(d, S.layer)); p.frames.get(d).catch(() => p.frames.delete(d)); }
+  return p.frames.get(d);
+}
+async function frame(i) {
+  const p = S.play; if (!p) return; const n = ++p.token, s = p.list[i], prev = p.list[Math.max(0, i - 1)]; p.i = i;
+  let im, st;
+  try {
+    im = await frameOf(i); if (S.play !== p || n !== p.token) return;
+    const dm = await domOf(s.date), was = await domOf(prev.date);
+    st = [H.stats(H.classify(await idx(prev.date), S.th), was, S.site.grid.px_m2), H.stats(H.classify(await idx(s.date), S.th), dm, S.site.grid.px_m2)];
+    if (S.play !== p || n !== p.token) return; if (!S.poly) { S.domain = dm; edge(); }
+  } catch { if (S.play === p) { pause(); say('這一期影像載入失敗。'); } return; }
+  S.a = prev.date; S.b = s.date; S.pb = im; $('dateA').value = S.a; $('dateB').value = S.b; $('pop').hidden = true;
+  $('tagB').textContent = s.date; $('pDate').textContent = s.date.replace(/^(\d+)-0?(\d+)-.*/, '$1 年 $2 月'); $('pSeek').value = i; $('pSeek').setAttribute('aria-valuetext', s.date);
+  // 這一期與前一期之間發生當年第一場大雨，就標出來
+  const e = S.mode === 'hist' && i ? Object.values(S.hist.events || {}).find(q => q.date > prev.date && q.date <= s.date) : null;
+  $('pInfo').textContent = `覆蓋率 ${pct(st[1].cover)}` + (e ? `，${e.date.slice(5).replace('-', '/')} 第一場大雨後` : ''); $('pInfo').className = e ? 'ev' : '';
+  kpi(st); chart(); heatOn(); legend(); paint();
+  for (let k = 1; k < 4; k++) if (i + k < p.list.length) frameOf(i + k).catch(() => {});
+  if (p.on) { clearTimeout(p.timer); p.timer = setTimeout(() => { if (S.play === p && p.on) p.i + 1 < p.list.length ? frame(p.i + 1) : pause(); }, +$('pSpeed').value); }
+}
+function pause() { if (!S.play) return; S.play.on = false; clearTimeout(S.play.timer); $('pPlay').textContent = '播放'; }
+function resume() { const p = S.play; if (!p) return; p.on = true; $('pPlay').textContent = '暫停'; frame(p.i + 1 < p.list.length ? p.i : 0); }
+function setRange() { const y = $('pYear').value, p = S.play; clearTimeout(p.timer); p.list = p.all.filter(s => !y || s.date.startsWith(y)); $('pSeek').max = p.list.length - 1; frame(0); }
+async function openPlay() {
+  if (!S.site || !S.a || S.play) return;
+  if (S.hist && S.mode !== 'hist') await setMode('hist');
+  const all = playable(); if (all.length < 2) return say('影像不足，無法播放。');
+  endDraw(); S.found = []; S.hi = null; showPatches(null); chgHint();
+  S.play = { all, list: all, i: 0, on: true, token: 0, timer: 0, frames: new Map() }; $('map').classList.add('playing'); $('player').hidden = false; $('pPlay').textContent = '暫停';
+  $('pYear').replaceChildren(el('option', '全部', { value: '' }), ...[...new Set(all.map(s => s.date.slice(0, 4)))].map(y => el('option', y + ' 年', { value: y }))); setRange(); $('pPlay').focus();
+}
+function closePlay(redraw = true) {
+  if (!S.play) return; clearTimeout(S.play.timer); S.play = null; $('player').hidden = true; $('map').classList.remove('playing');
+  if (redraw) { chgHint(); refresh(); $('playOpen').focus(); }
 }
 // ---- 變化與清單 ----
 const mark = (p, i) => { S.hi = i; const [x, y] = ctr(p); S.view.x = x; S.view.y = y; S.view.r = Math.min(S.view.r, 6); paint(); };
@@ -273,14 +321,14 @@ for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { for
 for (const [k, [t, s]] of Object.entries(LAYERS)) { const b = el('button', t, { 'aria-pressed': k === S.layer, onclick: () => { S.layer = k; for (const q of $('layers').children) q.setAttribute('aria-pressed', q === b); refresh(); } }); b.append(el('small', s)); $('layers').append(b); }
 $('site').onchange = e => openSite(e.target.value);
 $('dateA').onchange = e => setDate('a', e.target.value); $('dateB').onchange = e => setDate('b', e.target.value);
-$('swap').onclick = () => { if (!S.a) return; const t = S.a; S.a = S.b; setDate('b', t); $('dateA').value = S.a; };
+$('swap').onclick = () => { if (!S.a || S.play) return; const t = S.a; S.a = S.b; setDate('b', t); $('dateA').value = S.a; };
 $('swipe').oninput = e => { S.split = +e.target.value; paint(); };
 $('opacity').oninput = e => { S.op = e.target.value / 100; $('oOp').textContent = e.target.value + '%'; paint(); };
 $('showDomain').onchange = $('showBase').onchange = paint;
 let tm; for (const [id, k] of [['thS', 'ndvi_sparse'], ['thD', 'ndvi_dense'], ['thF', 'fai_min']]) $(id).oninput = e => { S.th[k] = +e.target.value; labels(); clearTimeout(tm); tm = setTimeout(() => { S.found = []; showPatches(null); refresh(); }, 60); };
 $('recalc').onclick = () => S.site && recalc();
 $('resetTh').onclick = () => { defaults(); if (!S.site) return; S.poly ? recalc() : (S.series = S.site.scenes, S.custom = false); refresh(); };
-$('draw').onclick = () => { if (!S.site) return; S.draw = []; $('drawBar').hidden = false; $('draw').disabled = true; $('pop').hidden = true; };
+$('draw').onclick = () => { closePlay(); if (!S.site) return; S.draw = []; $('drawBar').hidden = false; $('draw').disabled = true; $('pop').hidden = true; };
 $('drawUndo').onclick = () => { S.draw.pop(); paint(); }; $('drawCancel').onclick = endDraw;
 $('drawDone').onclick = () => { const p = S.draw; if (p.length < 3) return say('至少需要三個頂點。'); endDraw(); usePoly([[p]]); };
 $('clearPoly').onclick = () => { S.poly = null; S.series = S.site.scenes; S.custom = false; setDomain(); refresh(); };
@@ -289,11 +337,14 @@ $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = 
 for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => setMode(b.dataset.mode);
 for (const b of document.querySelectorAll('[data-kind]')) b.onclick = () => { S.kind = b.dataset.kind; for (const q of document.querySelectorAll('[data-kind]')) q.setAttribute('aria-pressed', q === b); };
 const minL = () => { $('oMin').textContent = (+$('minA').value).toLocaleString() + ' 平方公尺'; }; $('minA').oninput = minL; minL();
-$('scan').onclick = async () => { if (!S.a) return; const g = S.site.grid, [a, b] = await Promise.all([idx(S.a), idx(S.b)]); S.hi = null; const [da, db] = await Promise.all([domOf(S.a), domOf(S.b)]); S.found = H.patches(H.classify(a, S.th), H.classify(b, S.th), da.map((v, i) => v & db[i]), g.w, g.h, S.kind, Math.ceil($('minA').value / g.px_m2)); for (const p of S.found) p.kind = S.kind === 'grow' ? '新增' : '消退'; showPatches(S.found.reduce((s, p) => s + p.px.length, 0) * g.px_m2); };
+$('scan').onclick = async () => { closePlay(); if (!S.a) return; const g = S.site.grid, [a, b] = await Promise.all([idx(S.a), idx(S.b)]); S.hi = null; const [da, db] = await Promise.all([domOf(S.a), domOf(S.b)]); S.found = H.patches(H.classify(a, S.th), H.classify(b, S.th), da.map((v, i) => v & db[i]), g.w, g.h, S.kind, Math.ceil($('minA').value / g.px_m2)); for (const p of S.found) p.kind = S.kind === 'grow' ? '新增' : '消退'; showPatches(S.found.reduce((s, p) => s + p.px.length, 0) * g.px_m2); };
 $('expGeo').onclick = () => give('patrol-list.geojson', expGeo(), 'application/geo+json'); $('expCsv').onclick = () => give('patrol-list.csv', expCsv(), 'text/csv');
+$('playOpen').onclick = openPlay; $('pClose').onclick = () => closePlay(); $('pPlay').onclick = () => S.play.on ? pause() : resume();
+$('pPrev').onclick = () => { pause(); frame(Math.max(0, S.play.i - 1)); }; $('pNext').onclick = () => { pause(); frame(Math.min(S.play.list.length - 1, S.play.i + 1)); };
+$('pSeek').oninput = e => { pause(); frame(+e.target.value); }; $('pYear').onchange = setRange;
 $('zin').onclick = () => zoom(.6); $('zout').onclick = () => zoom(1.6); $('home').onclick = home;
 $('openInfo').onclick = () => $('info').showModal(); $('closeInfo').onclick = () => $('info').close();
-const roChart = new ResizeObserver(() => { chart(); paint(); }); roChart.observe($('chart')); roChart.observe($('map'));
+const roChart = new ResizeObserver(() => { chart(); S.view?.fit ? home() : paint(); }); roChart.observe($('chart')); roChart.observe($('map'));
 (async () => {
   try { S.list = JSON.parse(localStorage.getItem(KEY)) || []; } catch {} showList();
   // 有真實資料就用真實資料；還沒更新過（或網址加 ?demo）才顯示模擬資料

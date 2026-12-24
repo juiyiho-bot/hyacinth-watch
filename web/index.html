@@ -76,7 +76,16 @@
       <div id="legend"></div>
       <div id="drawBar" hidden>點選地圖加入頂點 <button id="drawDone">完成</button><button id="drawUndo">退回一點</button><button id="drawCancel">取消</button></div>
       <div id="pop" hidden></div>
+      <button id="playOpen">▶ 逐月播放</button>
       <div id="attr"></div>
+    </div>
+    <div id="player" hidden role="group" aria-label="逐月播放">
+      <div class="when"><b id="pDate"></b><span id="pInfo"></span></div>
+      <input type="range" id="pSeek" min="0" value="0" step="1" aria-label="播放位置">
+      <div class="ctl"><button id="pPrev" aria-label="上一期">◀</button><button id="pPlay">暫停</button><button id="pNext" aria-label="下一期">▶</button>
+        <label>範圍 <select id="pYear"></select></label>
+        <label>速度 <select id="pSpeed"><option value="1600">慢</option><option value="900" selected>中</option><option value="400">快</option></select></label>
+        <button id="pClose">關閉播放</button></div>
     </div>
     <div id="empty" hidden></div>
     <div id="panel">
