@@ -5,7 +5,6 @@ python pipeline/build_masks.py riverpoly.shp
 """
 import json, pathlib, struct, sys
 import numpy as np
-from scipy import ndimage as nd
 import core
 
 A, F, K0 = 6378137.0, 1 / 298.257222101, 0.9999
@@ -75,6 +74,7 @@ def polygons(rings):
 
 def summarize(geojson, bbox):
     """wide30：河面中，放得下直徑 30 公尺圓的部分所占比例（2 公尺網格的形態學開運算）。"""
+    from scipy import ndimage as nd
     m = np.pad(core.coverage(geojson, core.grid_for(bbox, 2.0), 1) > .5, 10)
     core_px = nd.distance_transform_edt(m) * 2 >= 15
     wide = m & (nd.distance_transform_edt(~core_px) * 2 <= 15)
