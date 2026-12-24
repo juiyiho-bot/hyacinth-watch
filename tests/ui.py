@@ -33,6 +33,6 @@ with sync_playwright() as p:
     pg.select_option("#site", "donggang"); pg.wait_for_selector("#empty b"); pg.wait_for_function("document.getElementById('domainHint').textContent.includes('東港溪')"); print(pg.inner_text("#domainHint")); pg.screenshot(path=shots / "4.png"); assert pg.locator("#chart *").count() == 0 and not pg.inner_text("#kpi"); print("ok 尚無影像的河段")
     for s in json.loads((web / "demo-data/index.json").read_text("utf-8"))["sites"][1:]:
         pg.select_option("#site", s["id"]); pg.wait_for_function("n=>document.querySelector('#empty b')?.textContent===n", arg=s["name"]); pg.wait_for_timeout(250); pg.locator("#map").screenshot(path=shots / f"m_{s['id']}.png")
-    pg.select_option("#site", "demo"); pg.wait_for_selector("#kpi b"); print("ok 八個河段範圍圖、切回示範")
+    pg.select_option("#site", "demo"); pg.wait_for_selector("#kpi b"); print("ok 各河段範圍圖、切回示範")
     m = b.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark"); m.goto(f"http://127.0.0.1:{srv.server_port}/?demo"); m.wait_for_selector("#kpi b"); m.wait_for_timeout(400); m.screenshot(path=shots / "5.png", full_page=True)
     assert m.evaluate("document.documentElement.scrollWidth") <= 390; assert not errs, errs; print("ok 手機版、無程式錯誤")

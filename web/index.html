@@ -11,6 +11,7 @@
 <header>
   <svg viewBox="0 0 40 40" aria-hidden="true"><g fill="#c9b8f2"><ellipse cx="20" cy="9" rx="5" ry="8"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(60 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(120 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(180 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(240 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(300 20 20)"/></g><ellipse cx="20" cy="10" rx="2.2" ry="4" fill="#ffd23f"/></svg>
   <h1>南部布袋蓮觀測站</h1>
+  <nav><button data-page="map" aria-pressed="true">監測地圖</button><button data-page="about" aria-pressed="false">認識布袋蓮</button></nav>
   <label class="site">河段 <select id="site"></select></label>
   <button id="openInfo">資料與方法</button>
 </header>
@@ -94,6 +95,61 @@
     </div>
   </div>
 </main>
+<article id="about" hidden>
+  <section class="hero">
+    <div>
+      <h2>布袋蓮：漂亮的水面綠毯，也是防汛的麻煩</h2>
+      <p>布袋蓮原產南美洲亞馬遜河流域，1898 年以觀賞植物引進臺灣。它靠匍匐莖不斷長出新株，臺灣又缺少原產地的天敵，很快就能蓋滿流速緩慢、營養鹽偏高的水面。</p>
+      <p>國際自然保護聯盟（IUCN）把它列入<b>世界百大外來入侵種</b>，農業部的資料也稱它是世界十大惡草之一。</p>
+      <dl><dt>學名</dt><dd><i>Pontederia crassipes</i>（舊名 <i>Eichhornia crassipes</i>）</dd><dt>別名</dt><dd>鳳眼蓮、水葫蘆、浮水蓮花</dd><dt>花期</dt><dd>約 3 至 11 月</dd></dl>
+    </div>
+    <svg id="plant" viewBox="0 0 520 430" role="img" aria-label="布袋蓮構造圖：淡紫色花朵、膨大的葉柄、水面下的鬚根，以及連接新株的匍匐莖"></svg>
+  </section>
+  <section class="grow">
+    <h3>大約兩週就能多一倍</h3>
+    <p>文獻記載的倍增時間多在 5 到 15 天。以 12 天倍增計算，100 平方公尺的布袋蓮在理想條件下兩個月後會變成 3,200 平方公尺；實際速度受水溫、養分和空間限制。種子在底泥中可存活 20 年以上，所以清完還會再長。</p>
+    <div id="growBars"></div>
+  </section>
+  <section class="harm">
+    <h3>四類災害與影響</h3>
+    <div class="cols">
+      <div><h4>水利與防洪</h4><ul><li><b>堵住排水與閘門。</b>大片植株卡在橋墩、抽水站和水閘門前，縮小通水斷面，豪雨時容易造成周邊積淹水。</li><li><b>加速淤積與水量損失。</b>根系攔住泥沙，使河道變淺；覆蓋水庫時，葉片蒸散也會增加水量損失。</li></ul></div>
+      <div><h4>水域生態</h4><ul><li><b>遮住陽光。</b>水面被蓋滿後，沉水植物和藻類難以行光合作用。</li><li><b>水中缺氧。</b>植株腐爛會消耗溶氧。肯亞奈瓦夏湖的研究中，有布袋蓮的水域溶氧為每公升 1.96 毫克，沒有的為 5.98 毫克。</li><li><b>污染物回到水中。</b>布袋蓮能吸收重金屬，但植株若留在水裡腐爛，吸收的物質可能再釋出，打撈後應移離水域。</li></ul></div>
+      <div><h4>農漁業與航運</h4><ul><li><b>衝擊近海養殖。</b>2026 年 6 月大雨後，將軍溪的布袋蓮沖進北門潟湖，掛滿蚵架。</li><li><b>阻礙灌溉與航行。</b>堵塞灌溉溝渠造成斷流，也會妨礙船隻。屏東東琉線碼頭曾多次被布袋蓮覆蓋。</li></ul></div>
+      <div><h4>公共衛生與清理成本</h4><ul><li><b>可能助長蚊蟲。</b>植株間的靜水適合部分蚊種。荷蘭的小型研究發現尖音家蚊偏好在布袋蓮間產卵；但維多利亞湖的調查只採到少量蚊子，影響因地而異。</li><li><b>年年都要清。</b>臺南市 2026 年 4 月到 6 月上旬，就從將軍溪水系清除約 1,200 公噸。</li></ul></div>
+    </div>
+  </section>
+  <section class="see">
+    <h3>從衛星影像看布袋蓮季節</h3>
+    <p>冬春累積、第一場大雨後驟降，是東港溪和阿公店溪十年影像的共同型態。影像判釋的是漂浮植生，物種仍要現場確認。</p>
+    <div class="go"><button data-go="donggang|2020">東港溪 2020 年：大橋上游的整片綠毯</button><button data-go="agongdian|2020">阿公店溪 2020 年：十天內由綠轉黃濁</button><button data-go="madou|2026">麻豆排水 2026 年：6 月大雨前後</button></div>
+  </section>
+  <section class="act">
+    <h3>怎麼辨認、怎麼處理</h3>
+    <div class="cols two">
+      <div><h4>和大萍的差別</h4><p>布袋蓮的葉片光滑、葉柄膨大像葫蘆，會開淡紫色花，最上方的花瓣有黃斑。大萍（水芙蓉）沒有膨大的葉柄，葉片有絨毛和明顯縱紋，排成一朵像萵苣的樣子。</p></div>
+      <div><h4>防汛期前先處理</h4><p>水利署建議在匯流口和易孳生河段設攔污網，農曆年後就持續監測、清理，減少春夏大量繁衍的母株，並管制上游的營養鹽污染。不要把家中水族或池塘的布袋蓮丟進溝渠；看到大片堵塞可撥 1999 通報。</p></div>
+    </div>
+  </section>
+  <section class="src">
+    <h3>資料來源</h3>
+    <ul>
+      <li><a href="https://epaper.wra.gov.tw/Article_Detail.aspx?n=30177&amp;sms=9942&amp;s=2093">水利署電子報：布袋蓮影響排洪安全（2015）</a></li>
+      <li><a href="https://www.wra.gov.tw/epaper/Article_Detail.aspx?s=7281&amp;n=30173">水利署電子報：清淨排水撈除布袋蓮（2021）</a></li>
+      <li><a href="https://kmweb.moa.gov.tw/subject/subject.php?id=16854&amp;print=Y">農業部農業知識入口網：布袋蓮</a></li>
+      <li><a href="https://www.rhythmsmonthly.com/?p=2702">經典雜誌：台灣外來種布袋蓮</a></li>
+      <li><a href="https://tcmb.culture.tw/zh-tw/detail?indexCode=Culture_Event&amp;id=322053">國家文化記憶庫：布袋蓮</a></li>
+      <li><a href="https://www.mdpi.com/2071-1050/18/11/5390">Sustainability（2026）：布袋蓮對淡水生態系的影響回顧</a>（百大入侵種、種子壽命、溶氧）</li>
+      <li><a href="https://www.sciencedirect.com/topics/earth-and-planetary-sciences/water-hyacinth">ScienceDirect Topics：Water Hyacinth</a>（倍增時間）</li>
+      <li><a href="https://www.natgeomedia.com/environment/article/content-17256.html">國家地理：奈及利亞的布袋蓮危機</a>（家蚊產卵研究）</li>
+      <li><a href="https://www.researchgate.net/publication/229961297_Relative_abundance_of_mosquitoes_and_snails_associated_with_water_hyacinth_and_hippo_grass_in_the_Nyanza_gulf_of_Lake_Victoria">維多利亞湖蚊類與螺類調查</a></li>
+      <li><a href="https://www.cna.com.tw/news/aloc/202606110097.aspx">中央社：將軍溪布袋蓮異常增生（2026）</a>、<a href="https://udn.com/news/story/7326/9559615">聯合報：北門潟湖同步清除（2026）</a></li>
+      <li><a href="https://e-info.org.tw/node/99822">環境資訊中心：布袋蓮卡住東港航道（2014）</a>、<a href="https://www.chinatimes.com/realtimenews/20200425000488-263201">中時：東琉線碼頭綠川（2020）</a></li>
+      <li><a href="https://www.agriharvest.tw/archives/105750/">農傳媒：布袋蓮</a>、<a href="https://www.peopo.org/news/2775">PeoPo 公民新聞：布袋蓮</a>（延伸閱讀）</li>
+    </ul>
+    <p class="hint">插圖為本站自行繪製的示意圖。</p>
+  </section>
+</article>
 <dialog id="info">
   <button id="closeInfo" aria-label="關閉">關閉</button>
   <h2>資料與方法</h2>

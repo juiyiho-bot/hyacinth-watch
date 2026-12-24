@@ -61,7 +61,7 @@ def reference(folder, meta):
             wet.append(np.where(ok, w, np.nan).astype("float32"))
             b = (np.array(Image.open(folder / f"{s['date']}_rgb.jpg"))[..., 2] / 255) ** 1.4 * .25
             dark.append(np.percentile(b[ok], 2))
-    return np.nan_to_num(np.nanmedian(wet, 0)), float(np.median(dark))
+    return update.reference(wet), float(np.median(dark))
 
 
 def clear_share(items, g, around, reader):
@@ -93,6 +93,7 @@ def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, 
     rivers = update.load_mask(site["id"], g)
     reach = site.get("corridor_m", cfg["corridor_m"]) / 10
     dist = nd.distance_transform_edt(~rivers); around, keep = dist <= reach, dist <= reach + 15
+    near = dist <= update.NEAR_PX
     days = find(site["bbox"], start, end)
     todo = [d for d in days if d not in clear]
 
@@ -124,8 +125,9 @@ def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, 
         except Exception as e:
             print(f"  {d} 讀取失敗：{type(e).__name__} {e}"); return False
         ndvi, fai, mndwi = core.indices(b["green"], b["red"], b["nir"], b["swir16"])
-        haze = float(np.percentile(np.clip(b["blue"][ok], 0, .25), 2)) - dark if ok.any() else 1
-        dx, dy, sharp = core.shift(np.where(ok, np.clip(mndwi, -1, 1), np.nan), ref)
+        see = ok & near
+        haze = float(np.percentile(np.clip(b["blue"][see], 0, .25), 2)) - dark if see.any() else 1
+        dx, dy, sharp = core.shift(np.where(see, np.clip(mndwi, -1, 1), np.nan), ref)
         if haze > cfg["max_haze"]:
             rejected[d] = "薄雲或霾"; return False
         if sharp < 20 or max(abs(dx), abs(dy)) > 1:

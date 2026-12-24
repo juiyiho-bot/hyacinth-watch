@@ -111,7 +111,7 @@ async function openSite(id) {
     S.base0 = new Uint8Array(site.grid.w * site.grid.h); for (let i = 0; i < S.base0.length; i++) S.base0[i] = dm[i * 4] > 127 ? 1 : 0;
   } catch { return none('資料載入失敗，請重新整理再試。'); }
   S.near = S.site;
-  if (id !== 'demo') fetch(`${S.root}/${id}/hist/hist.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(h => { if (h && $('site').value === id) { S.hist = h; modeUI(); ten(); chart(); } }).catch(() => {});
+  S.histReady = id === 'demo' ? null : fetch(`${S.root}/${id}/hist/hist.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(h => { if (h && $('site').value === id) { S.hist = h; modeUI(); ten(); chart(); } }).catch(() => {});
   await start(none);
 }
 // 換成近一年或十年的影像清單；want 指定要看的兩個日期
@@ -140,7 +140,7 @@ function setDate(k, d) {
 const size = () => [cv.clientWidth, cv.clientHeight];
 const toS = (x, y) => { const [w, h] = size(), v = S.view; return [w / 2 + (x - v.x) / v.r, h / 2 - (y - v.y) / v.r]; };
 const toW = (x, y) => { const [w, h] = size(), v = S.view; return [v.x + (x - w / 2) * v.r, v.y - (y - h / 2) * v.r]; };
-function home() { if (!S.site) return; const g = S.site.grid, [w, h] = size(); S.view = { x: g.x0 + g.w * g.res / 2, y: g.y0 - g.h * g.res / 2, r: Math.max(g.w * g.res / w, g.h * g.res / h) * 1.02, fit: true }; paint(); }
+function home() { if (!S.site || !size()[0]) return; const g = S.site.grid, [w, h] = size(); S.view = { x: g.x0 + g.w * g.res / 2, y: g.y0 - g.h * g.res / 2, r: Math.max(g.w * g.res / w, g.h * g.res / h) * 1.02, fit: true }; paint(); }
 function zoom(f, sx, sy) { if (!S.view) return; const [w, h] = size(); sx ??= w / 2; sy ??= h / 2; S.view.fit = false; const p = toW(sx, sy); S.view.r = Math.min(200, Math.max(.4, S.view.r * f)); const q = toW(sx, sy); S.view.x += p[0] - q[0]; S.view.y += p[1] - q[1]; paint(); }
 const HALF = Math.PI * 6378137;
 function drawTiles(w, h) {
@@ -343,14 +343,43 @@ $('playOpen').onclick = openPlay; $('pClose').onclick = () => closePlay(); $('pP
 $('pPrev').onclick = () => { pause(); frame(Math.max(0, S.play.i - 1)); }; $('pNext').onclick = () => { pause(); frame(Math.min(S.play.list.length - 1, S.play.i + 1)); };
 $('pSeek').oninput = e => { pause(); frame(+e.target.value); }; $('pYear').onchange = setRange;
 $('zin').onclick = () => zoom(.6); $('zout').onclick = () => zoom(1.6); $('home').onclick = home;
-$('openInfo').onclick = () => $('info').showModal(); $('closeInfo').onclick = () => $('info').close();
+$('openInfo').onclick = () => $('info').showModal();
+$('closeInfo').onclick = () => $('info').close();
+// ---- 認識布袋蓮 ----
+function page(p) {
+  const about = p === 'about'; $('about').hidden = !about; document.querySelector('main').hidden = about; $('demoBar').hidden = about || !S.index?.demo;
+  document.querySelector('.site').hidden = about; $('openInfo').hidden = about;
+  for (const b of document.querySelectorAll('[data-page]')) b.setAttribute('aria-pressed', b.dataset.page === p); if (about) closePlay(false);
+}
+for (const b of document.querySelectorAll('[data-page]')) b.onclick = () => { history.replaceState(null, '', b.dataset.page === 'about' ? '#about' : location.pathname + location.search); page(b.dataset.page); };
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = async () => {
+  const [id, y] = b.dataset.go.split('|'); if (!S.index?.sites.some(s => s.id === id && s.count)) return;
+  document.querySelector('[data-page=map]').click(); if ($('site').value !== id || !S.near) { $('site').value = id; await openSite(id); }
+  await S.histReady; const e = S.hist?.events?.[y]; if (!e?.before || !e.after) return;
+  document.querySelector('[data-tab=ten]').click(); await setMode('hist', [e.before, e.after]); home();
+};
+{
+  const P = $('plant'), leaf = (x, y, r, k = 1) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})"><path d="M-5 0C-15-22-15-52-4-74L4-74C15-52 15-22 5 0Z" fill="#8cc870"/><path d="M-5-10C-9-28-9-48-2-66" stroke="#b9e39c" stroke-width="3" fill="none"/><path d="M0-72C-34-80-40-116-22-136C-10-148 10-148 22-136C40-116 34-80 0-72Z" fill="#3f9a4c"/><path d="M0-74V-140M-6-80C-20-96-22-114-14-132M6-80C20-96 22-114 14-132" stroke="#75bf73" stroke-width="2" fill="none"/></g>`;
+  const roots = (x, k = 1) => Array.from({ length: 13 }, (_, i) => { const d = (i - 6) * 9 * k; return `<path d="M${x + d * .35} 262C${x + d * .6} ${300 * 1} ${x + d} ${310 + 20 * k} ${x + d * 1.1 + (i % 2 ? 7 : -7)} ${262 + (95 + (i * 37 % 40)) * k}" stroke="#a88fc9" stroke-width="3" fill="none" stroke-linecap="round"/>`; }).join('');
+  const petals = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${[0, 60, 120, 180, 240, 300].map(r => `<ellipse cy="-15" rx="10" ry="17" fill="${r ? '#c4a8f0' : '#a98ae6'}" transform="rotate(${r})"/>`).join('')}</g>`;
+  const eye = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><ellipse cy="-14" rx="4" ry="8" fill="#ffd23f"/><circle r="4" fill="#7d5cc4"/></g>`;
+  const spike = [[184, 126, .95], [230, 122, .95], [184, 84, 1], [230, 80, 1], [206, 46, 1.1]];
+  const tag = (x, y, t, x2, y2, a = 'start') => `<path d="M${x2} ${y2}L${a === 'start' ? x - 6 : x + 6} ${y - 5}" stroke="#fff" stroke-width="1.5"/><text x="${x}" y="${y}" text-anchor="${a}" fill="#fff" font-size="17">${t}</text>`;
+  P.innerHTML = `<rect y="256" width="520" height="174" rx="0" fill="#2a4f8f"/><path d="M0 256H520" stroke="#8fc1ea" stroke-width="3"/>${roots(205)}${roots(400, .6)}
+    <path d="M225 262C270 286 340 286 385 260" stroke="#8cc870" stroke-width="8" fill="none" stroke-linecap="round"/>
+    ${leaf(190, 262, -62, .95)}${leaf(222, 262, 60, .95)}${leaf(196, 262, -32)}<path d="M206 262V74" stroke="#7fbf66" stroke-width="8"/>${leaf(218, 262, 30)}${leaf(392, 262, -46, .6)}${leaf(408, 262, 44, .6)}${leaf(400, 262, 0, .64)}
+    ${spike.map(f => petals(...f)).join('')}${spike.map(f => eye(...f)).join('')}
+    ${tag(300, 52, '淡紫色花，上瓣有黃斑', 226, 52)}${tag(330, 120, '葉柄膨大，像葫蘆', 246, 214)}${tag(292, 398, '匍匐莖長出新株', 306, 284)}${tag(128, 398, '鬚根懸在水中', 176, 345, 'end')}`;
+  $('growBars').innerHTML = [0, 1, 2, 3, 4, 5].map(i => `<div>第 ${i * 12} 天<span><i style="width:${2 ** i / 32 * 72}%"></i>${(100 * 2 ** i).toLocaleString()} 平方公尺</span></div>`).join('');
+  if (location.hash === '#about') page('about');
+}
 const roChart = new ResizeObserver(() => { chart(); S.view?.fit ? home() : paint(); }); roChart.observe($('chart')); roChart.observe($('map'));
 (async () => {
   try { S.list = JSON.parse(localStorage.getItem(KEY)) || []; } catch {} showList();
   // 有真實資料就用真實資料；還沒更新過（或網址加 ?demo）才顯示模擬資料
   for (const root of new URLSearchParams(location.search).has('demo') ? ['demo-data'] : ['data', 'demo-data']) { try { const r = await fetch(root + '/index.json', { cache: 'no-cache' }); if (r.ok) { S.index = await r.json(); S.root = root; break; } } catch {} }
   if (!S.index) { $('empty').textContent = '讀不到資料檔。請用網頁伺服器開啟，不要直接點兩下 index.html。'; $('empty').hidden = false; $('panel').hidden = true; return; }
-  $('demoBar').hidden = !S.index.demo; $('baseRow').hidden = S.index.demo; defaults();
+  $('demoBar').hidden = !S.index.demo || !$('about').hidden; $('baseRow').hidden = S.index.demo; defaults();
   $('site').replaceChildren(...S.index.sites.map(s => el('option', s.name + (s.count ? '' : '　尚無影像'), { value: s.id })));
   for (const s of S.index.sites) { if (s.id === 'demo') continue; const d = el('div'); d.append(el('b', `${s.name}（${s.area}）`), el('div', s.note));
     if (s.domain_m2) d.append(el('div', `監測水域 ${ha(s.domain_m2)}，已收錄 ${s.count} 期影像`)); if (/^https:/.test(s.source)) d.append(el('a', '資料出處', { href: s.source, target: '_blank', rel: 'noopener' })); $('siteTable').append(d); }

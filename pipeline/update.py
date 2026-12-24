@@ -11,6 +11,7 @@ HERE = pathlib.Path(__file__).parent
 MASKS = HERE.parent / "web/masks"
 API = "https://earth-search.aws.element84.com/v1/search"
 COLLECTION = "sentinel-2-c1-l2a"
+NEAR_PX = 80                          # 指標影像只保留河道外 800 公尺內，控制網站容量
 METHOD = 3                            # 監測範圍的算法版本，改算法時加 1
 BANDS = ("blue", "green", "red", "nir", "swir16")
 
@@ -85,6 +86,15 @@ def rgb_image(r, g, b):
     return Image.fromarray((a * 255).astype(np.uint8))
 
 
+def reference(wet):
+    """歷次影像的中位數水指標；沒有資料的地方補平均值，才不會在邊界產生假特徵。"""
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)      # 修剪掉的區域整片沒有資料
+        r = np.nanmedian(wet, 0)
+    return np.where(np.isnan(r), np.nanmean(r), r)
+
+
 def find_bad(folder, scenes, cfg):
     """與歷次影像比對，找出定位偏移或整片薄雲的影像。回傳 {日期: 原因}。"""
     if len(scenes) < 5:
@@ -95,13 +105,13 @@ def find_bad(folder, scenes, cfg):
         wet.append(np.where(ok, w, np.nan).astype("float32"))
         blue = (np.array(Image.open(folder / f"{s['date']}_rgb.jpg"))[..., 2] / 255) ** 1.4 * 0.25
         dark.append(np.percentile(blue[ok], 2) if ok.any() else 1)
-    ref = np.nan_to_num(np.nanmedian(wet, 0)); haze = np.array(dark) - np.median(dark)
+    ref = reference(wet); haze = np.array(dark) - np.median(dark)
     bad = {}
     for s, w, h in zip(scenes, wet, haze):
         dx, dy, sharp = core.shift(w, ref)
         if h > cfg["max_haze"]:
             bad[s["date"]] = "薄雲或霾"
-        elif sharp < 30:
+        elif sharp < 20:
             bad[s["date"]] = "與歷次影像不符"
         elif max(abs(dx), abs(dy)) > 1:
             bad[s["date"]] = f"定位偏移約 {round(float(np.hypot(dx, dy)) * 10)} 公尺"
@@ -127,7 +137,7 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
     if mask is not None:
         from scipy import ndimage as nd
         reach = site.get("corridor_m", cfg["corridor_m"]) / 10
-        around = nd.distance_transform_edt(~mask) <= reach
+        away = nd.distance_transform_edt(~mask); around, near = away <= reach, away <= NEAR_PX
 
     for day, items in find(site["bbox"], start, end, cfg["max_tile_cloud"]).items():
         if day in checked:
@@ -146,7 +156,9 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
             print(f"  {day} 讀取失敗，下次重試：{type(e).__name__} {e}")
             continue
         img = core.encode(*core.indices(b["green"], b["red"], b["nir"], b["swir16"]), ok)
-        Image.fromarray(img).save(folder / f"{day}_idx.png")
+        if mask is not None:
+            img[~near] = 0
+        Image.fromarray(img).save(folder / f"{day}_idx.png", optimize=True)
         rgb_image(b["red"], b["green"], b["blue"]).save(folder / f"{day}_rgb.jpg", quality=82)
         scenes[day] = {"date": day, "ids": [i["id"] for i in items], "img": True}
         checked.add(day)
@@ -159,6 +171,10 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
         for suffix in ("idx.png", "rgb.jpg"):
             (folder / f"{s['date']}_{suffix}").unlink(missing_ok=True)
     held = held[-cfg["max_images"]:]
+    if mask is not None and not old.get("trimmed"):          # 舊影像補修剪
+        for s in held:
+            f = folder / f"{s['date']}_idx.png"; a = np.array(Image.open(f)); a[~near] = 0
+            Image.fromarray(a).save(f, optimize=True)
     bad = find_bad(folder, held, cfg)
     n_ok, n_w = np.zeros(shape, int), np.zeros(shape, int)
     for s in held:
@@ -180,7 +196,7 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
             if s["clear"] < cfg["min_clear"] or "bad" in s:
                 s["cover"] = None     # 河面被雲遮太多或影像品質不佳，不列入曲線
     meta = {**{k: site[k] for k in ("id", "name", "area", "bbox", "note", "source")}, "grid": g,
-            "method": METHOD, "domain_type": kind,
+            "method": METHOD, "trimmed": mask is not None, "domain_type": kind,
             "domain_m2": int(domain.sum()) * g["px_m2"], "scenes": ordered, "checked": sorted(checked)}
     meta_f.write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
     return meta
