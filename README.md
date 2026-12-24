@@ -35,11 +35,23 @@ python pipeline/build_masks.py riverpoly.shp
 | `lookback_days` | 365 | 每次檢查的回溯天數 |
 | `max_tile_cloud` | 60 | 整幅影像雲量上限（%） |
 | `min_clear` | 0.7 | 範圍內晴空比例下限 |
-| `max_images` | 60 | 每個河段保留的影像期數；更早的只留統計值 |
+| `max_images` | 40 | 每個河段保留的影像期數；更早的只留統計值 |
 | `ndvi_sparse`／`ndvi_dense` | 0.30／0.60 | 漂浮植生與濃密的 NDVI 門檻 |
 | `corridor_m` | 150 | 從圖資河道往外找水面的距離（公尺），可逐河段設定 |
 | `max_haze` | 0.025 | 暗部藍光反射率比平時高出多少就視為薄雲或霾 |
 | `fai_min` | 0.02 | FAI 門檻 |
+
+## 十年逐月影像與洪水前後對照
+
+`pipeline/history.py` 從 2017 年起，每個河段每月挑一張河面可觀測範圍最大的合格影像，並找出每年第一場大雨前後最接近的清楚影像。每月 4 日自動補上個月，也可到 Actions →「十年逐月影像」手動執行。
+
+第一場大雨的日期由再分析雨量估計（4 月起首次三日累積達 100 毫米），會漏掉局部豪雨。有實際災害日期時，填進 `pipeline/events.json` 就會優先採用，重跑後生效：
+
+```
+{"全部": {"2024": "2024-07-25"}, "donggang": {"2017": "2017-06-03"}}
+```
+
+GitHub Pages 的網站容量上限約 1 GB，目前約 0.7 GB，增加河段前請先調低 `max_images`。
 
 ## 發布數據前必做：校正
 
@@ -69,5 +81,6 @@ python -m http.server -d web 8000
 
 - 含修改後的 Copernicus Sentinel 資料，經 Element 84 Earth Search（集合 `sentinel-2-c1-l2a`）取得
 - 水域範圍：由河道面開放資料 `riverpoly` 轉製（請依該資料集的授權條款補上提供機關與資料集名稱）
+- 雨量：Open-Meteo 歷史天氣（ERA5 系列再分析，CC BY 4.0）
 - 底圖：內政部國土測繪中心臺灣通用電子地圖
 - 介面構想參考 LTSER 花蓮站「鳳林地景觀測站」，程式為重新撰寫

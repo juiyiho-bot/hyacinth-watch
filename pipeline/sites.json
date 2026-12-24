@@ -4,7 +4,7 @@
   "lookback_days": 365,
   "max_tile_cloud": 60,
   "min_clear": 0.7,
-  "max_images": 60,
+  "max_images": 40,
   "water_freq": 0.2,
   "min_obs": 3,
   "ndvi_sparse": 0.3,
