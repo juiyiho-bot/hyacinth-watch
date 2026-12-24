@@ -158,6 +158,21 @@ def test_false_shadow():
     assert core.usable(s, s > 0).sum() == 50 * 20            # 有雲：雲與雲影都剔除
 
 
+def test_fixed_channel_added_later():
+    site = {"id": "_f", "name": "t", "area": "", "bbox": [120.0, 22.0, 120.01, 22.01], "note": "", "source": "", "fixed": True}
+    land = dict(zip(update.BANDS, (.04, .08, .06, .33, .2))); f = update.MASKS / "_f.geojson"
+    rd = lambda a, g, cat=False: (np.full((g["h"], g["w"]), 6 if cat else land[a]).astype("uint8" if cat else "float32"), np.ones((g["h"], g["w"]), bool))
+    find = lambda *_: {"2026-01-01": [{"id": "x", "assets": {n: n for n in (*update.BANDS, "scl")}}]}
+    try:
+        with tempfile.TemporaryDirectory() as t:
+            a = update.update_site(site, CFG, pathlib.Path(t), None, None, find, rd)
+            f.write_text(json.dumps({"type": "Polygon", "coordinates": [[[120.004, 22.0], [120.005, 22.0], [120.005, 22.01], [120.004, 22.01], [120.004, 22.0]]]}))
+            b = update.update_site(site, CFG, pathlib.Path(t), None, None, find, rd)
+    finally:
+        f.unlink(missing_ok=True)
+    assert a["domain_type"] == "auto" and b["domain_type"] == "polygon" and b["domain_m2"] > 0 and b["scenes"][0]["cover"] == 1
+
+
 def test_config():
     c = json.loads((update.HERE / "sites.json").read_text("utf-8"))
     assert len({s["id"] for s in c["sites"]}) == len(c["sites"])
