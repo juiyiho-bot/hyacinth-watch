@@ -93,6 +93,7 @@ async function recalc() {
 const defaults = () => { S.th = { ...S.index.settings }; $('thS').value = S.th.ndvi_sparse; $('thD').value = S.th.ndvi_dense; $('thF').value = S.th.fai_min; labels(); };
 const labels = () => { $('oS').textContent = S.th.ndvi_sparse.toFixed(2); $('oD').textContent = S.th.ndvi_dense.toFixed(2); $('oF').textContent = S.th.fai_min.toFixed(3); };
 async function openSite(id) {
+  const keep = S.mode === 'hist';          // 換河段時留在原本的模式
   closePlay(false); tick++; S.a = S.b = S.pa = S.pb = null; S.poly = null; endDraw(); $('pop').hidden = true; S.cache.clear(); S.edge = null; S.river = null; S.sum = null; S.site = null; S.found = []; showPatches(null); S.near = S.hist = null; S.mode = 'near'; modeUI(); ten(); $('empty').hidden = true; $('panel').hidden = false; $('demoBar').textContent = id === 'demo' ? '模擬示範資料：這個河段、影像與數值都是電腦產生的，不是實際觀測。' : '這裡是實際河段的水域範圍。衛星影像要完成部署並執行首次更新後才會出現。'; $('tagA').textContent = $('tagB').textContent = ''; $('legend').hidden = false; $('swipe').hidden = false; $('playOpen').hidden = false;
   const row = S.index.sites.find(s => s.id === id);
   let river = null, sum = null;
@@ -110,9 +111,11 @@ async function openSite(id) {
     const dm = (await bitmapData(`${S.root}/${id}/domain.png`)).data; if (S.site !== site) return;
     S.base0 = new Uint8Array(site.grid.w * site.grid.h); for (let i = 0; i < S.base0.length; i++) S.base0[i] = dm[i * 4] > 127 ? 1 : 0;
   } catch { return none('資料載入失敗，請重新整理再試。'); }
-  S.near = S.site;
-  S.histReady = id === 'demo' ? null : fetch(`${S.root}/${id}/hist/hist.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(h => { if (h && $('site').value === id) { S.hist = h; modeUI(); ten(); chart(); } }).catch(() => {});
+  S.near = S.site; S.hist = null;
+  S.histReady = id === 'demo' ? null : fetch(`${S.root}/${id}/hist/hist.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(h => { if (h && $('site').value === id) { S.hist = h; modeUI(); ten(); chart(); } }).catch(() => {}).finally(() => { if ($('site').value === id && !S.hist) { S.histReady = null; modeUI(); } });
+  modeUI();
   await start(none);
+  if (keep && S.histReady) { await S.histReady; if (S.hist && $('site').value === id && S.mode !== 'hist') await setMode('hist'); }
 }
 // 換成近一年或十年的影像清單；want 指定要看的兩個日期
 async function setMode(mode, want) {
@@ -121,7 +124,8 @@ async function setMode(mode, want) {
   if (mode !== S.mode) { S.mode = mode; S.site = mode === 'hist' ? { ...S.near, scenes: S.hist.scenes } : S.near; S.poly = null; modeUI(); await start(null, want); }
   else { [S.a, S.b] = want; $('dateA').value = S.a; $('dateB').value = S.b; S.found = []; S.hi = null; showPatches(null); chgHint(); $('pop').hidden = true; await refresh(); }
 }
-const modeUI = () => { for (const b of document.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', b.dataset.mode === S.mode); b.disabled = b.dataset.mode === 'hist' && !S.hist; } };
+const modeUI = () => { for (const b of document.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', b.dataset.mode === S.mode); b.disabled = b.dataset.mode === 'hist' && !S.hist; }
+  const n = S.near?.scenes.filter(s => s.cover != null).length; document.querySelector('[data-mode=near] small').textContent = n ? `${n} 期` : ''; document.querySelector('[data-mode=hist] small').textContent = S.hist ? '2017 年至今' : S.histReady ? '載入中' : '尚無資料'; };
 async function start(none, want) {
   const im = S.site.scenes.filter(s => s.img && !s.bad && s.cover != null); S.series = S.site.scenes; S.custom = false;
   if (!im.length) return none && none('這個河段目前沒有晴空足夠的影像。');
@@ -345,19 +349,46 @@ $('pSeek').oninput = e => { pause(); frame(+e.target.value); }; $('pYear').oncha
 $('zin').onclick = () => zoom(.6); $('zout').onclick = () => zoom(1.6); $('home').onclick = home;
 $('openInfo').onclick = () => $('info').showModal();
 $('closeInfo').onclick = () => $('info').close();
+// ---- 淹水影片 ----
+// go: 對應河段|年份，沒有就不顯示
+const VIDEOS = {
+  flood: [
+    { id: 'knI7M8vMEic', t: '關心里內淹水：每逢大雨必定淹水，怪手待命清疏布袋蓮', by: '高雄都會台（中嘉寬頻），約 2021 年', d: '楠梓區藍田里的排水溝因布袋蓮卡住橋墩，過去每逢大雨就淹水，汛期前以怪手待命清疏。', go: 'houjin|2021', g: '看附近的後勁溪 2021 年影像' },
+    { id: 'fEnuUuBmW2o', t: '嘉南大圳滿是布袋蓮，居民憂引發水患', by: '公視新聞網，2015-05-05', d: '臺南安南區的嘉南大圳（鹽水溪排水）水面長滿布袋蓮，居民擔心影響排水。', go: 'jianan', g: '看嘉南大圳十年影像' },
+    { id: 'BTxSo472JM0', t: '暴雨攪局，布袋蓮「吞掉」舞台', by: '華視新聞，2015 年', d: '連日大雨把東港溪上游的布袋蓮沖到下游，堆擠推歪溪畔的水幕秀舞台。', go: 'donggang', g: '看東港溪十年影像' },
+    { id: '0xP2V4KQ3iM', t: '大雨沖刷，布袋蓮塞滿東琉線碼頭', by: 'TVBS 選新聞，2023 年', d: '大雨把布袋蓮沖到下游，塞滿往返小琉球的東琉線碼頭。碼頭就在東港溪出海口附近。', go: 'donggang|2023', g: '看東港溪 2023 年影像' },
+    { id: '0Qeh1Cnx2P8', t: '排水溝被「布袋蓮吞沒」，長滿如大草原', by: '中視新聞《生活一把罩》，2023 年', d: '高雄林園區的排水溝整段長滿布袋蓮，從橋上看像一片草原。' },
+  ],
+  more: [
+    { id: 'miDLj9QWWGQ', t: '魚暴斃扯布袋蓮氾濫', by: '台視新聞，約 2024 年', d: '臺中大里頭汴坑溪大量魚群死亡，環保局檢測後認為與布袋蓮氾濫、水中含氧量過低有關。' },
+    { id: 'ZpzegflP0O0', t: '直擊驚人布袋蓮河，恐釀蚵、文蛤大量死亡', by: '台視新聞，約 2017 年', d: '彰化的河道被布袋蓮蓋滿，報導指出可能造成蚵和文蛤大量死亡。' },
+    { id: '9QY-JB9iulc', t: '布袋蓮在灌溉溝渠與水庫內之入侵與防治', by: '農業藥物試驗所，1997 年製作', d: '五分鐘短片，介紹布袋蓮如何入侵溝渠與水庫，以及防治方法。' },
+  ],
+};
+function card(v) {
+  const c = el('div', null, { class: 'vid' }), box = el('div', null, { class: 'box' }), b = el('button', null, { 'aria-label': '播放：' + v.t }), r = el('div', null, { class: 'row' }); c.v = v;
+  b.append(el('span', '▶ 播放')); box.append(el('img', null, { src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, alt: '', loading: 'lazy' }), b);
+  b.onclick = () => box.replaceChildren(el('iframe', null, { src: `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0`, title: v.t, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' }));
+  if (v.go) r.append(el('button', v.g, { onclick: () => go(v.go) }));
+  r.append(el('a', '在 YouTube 開啟', { href: 'https://www.youtube.com/watch?v=' + v.id, target: '_blank', rel: 'noopener' }));
+  c.append(box, el('h4', v.t), el('div', v.by, { class: 'by' }), el('p', v.d), r); return c;
+}
+for (const g of document.querySelectorAll('[data-vids]')) g.append(...VIDEOS[g.dataset.vids].map(card));
 // ---- 認識布袋蓮 ----
 function page(p) {
-  const about = p === 'about'; $('about').hidden = !about; document.querySelector('main').hidden = about; $('demoBar').hidden = about || !S.index?.demo;
+  const about = p !== 'map'; $('about').hidden = p !== 'about'; $('videos').hidden = p !== 'videos'; if (p !== 'videos') for (const f of document.querySelectorAll('.vid iframe')) f.closest('.vid').replaceWith(card(f.closest('.vid').v)); document.querySelector('main').hidden = about; $('demoBar').hidden = about || !S.index?.demo;
   document.querySelector('.site').hidden = about; $('openInfo').hidden = about;
   for (const b of document.querySelectorAll('[data-page]')) b.setAttribute('aria-pressed', b.dataset.page === p); if (about) closePlay(false);
 }
-for (const b of document.querySelectorAll('[data-page]')) b.onclick = () => { history.replaceState(null, '', b.dataset.page === 'about' ? '#about' : location.pathname + location.search); page(b.dataset.page); };
-for (const b of document.querySelectorAll('[data-go]')) b.onclick = async () => {
-  const [id, y] = b.dataset.go.split('|'); if (!S.index?.sites.some(s => s.id === id && s.count)) return;
+for (const b of document.querySelectorAll('[data-page]')) b.onclick = () => { history.replaceState(null, '', b.dataset.page !== 'map' ? '#' + b.dataset.page : location.pathname + location.search); page(b.dataset.page); };
+for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => go(b.dataset.go);
+async function go(to) {
+  const [id, y] = to.split('|'); if (!S.index?.sites.some(s => s.id === id && s.count)) return;
   document.querySelector('[data-page=map]').click(); if ($('site').value !== id || !S.near) { $('site').value = id; await openSite(id); }
-  await S.histReady; const e = S.hist?.events?.[y]; if (!e?.before || !e.after) return;
+  await S.histReady; const e = S.hist?.events?.[y];
+  if (!e?.before || !e.after) { if (S.hist) { document.querySelector('[data-tab=ten]').click(); await setMode('hist'); } return; }
   document.querySelector('[data-tab=ten]').click(); await setMode('hist', [e.before, e.after]); home();
-};
+}
 {
   const P = $('plant'), leaf = (x, y, r, k = 1) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})"><path d="M-5 0C-15-22-15-52-4-74L4-74C15-52 15-22 5 0Z" fill="#8cc870"/><path d="M-5-10C-9-28-9-48-2-66" stroke="#b9e39c" stroke-width="3" fill="none"/><path d="M0-72C-34-80-40-116-22-136C-10-148 10-148 22-136C40-116 34-80 0-72Z" fill="#3f9a4c"/><path d="M0-74V-140M-6-80C-20-96-22-114-14-132M6-80C20-96 22-114 14-132" stroke="#75bf73" stroke-width="2" fill="none"/></g>`;
   const roots = (x, k = 1) => Array.from({ length: 13 }, (_, i) => { const d = (i - 6) * 9 * k; return `<path d="M${x + d * .35} 262C${x + d * .6} ${300 * 1} ${x + d} ${310 + 20 * k} ${x + d * 1.1 + (i % 2 ? 7 : -7)} ${262 + (95 + (i * 37 % 40)) * k}" stroke="#a88fc9" stroke-width="3" fill="none" stroke-linecap="round"/>`; }).join('');
@@ -371,7 +402,7 @@ for (const b of document.querySelectorAll('[data-go]')) b.onclick = async () => 
     ${spike.map(f => petals(...f)).join('')}${spike.map(f => eye(...f)).join('')}
     ${tag(300, 52, '淡紫色花，上瓣有黃斑', 226, 52)}${tag(330, 120, '葉柄膨大，像葫蘆', 246, 214)}${tag(292, 398, '匍匐莖長出新株', 306, 284)}${tag(128, 398, '鬚根懸在水中', 176, 345, 'end')}`;
   $('growBars').innerHTML = [0, 1, 2, 3, 4, 5].map(i => `<div>第 ${i * 12} 天<span><i style="width:${2 ** i / 32 * 72}%"></i>${(100 * 2 ** i).toLocaleString()} 平方公尺</span></div>`).join('');
-  if (location.hash === '#about') page('about');
+  if (['#about', '#videos'].includes(location.hash)) page(location.hash.slice(1));
 }
 const roChart = new ResizeObserver(() => { chart(); S.view?.fit ? home() : paint(); }); roChart.observe($('chart')); roChart.observe($('map'));
 (async () => {
