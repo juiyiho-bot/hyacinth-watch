@@ -95,10 +95,15 @@ def main(shp):
             for p in polygons(rings):
                 p = [np.round(np.c_[to_lonlat(r[:, 0], r[:, 1])], 6).tolist() for r in p]
                 feats.append({"type": "Feature", "properties": {"river": row["RIVER_NAME"]}, "geometry": {"type": "Polygon", "coordinates": p}})
+        extra = here / "extra" / f"{s['id']}.geojson"   # 圖資沒有、另外描繪的河段
+        names = list(s["rivers"])
+        if extra.exists():
+            more = json.loads(extra.read_text("utf-8"))["features"]; feats += more
+            names += [f["properties"]["river"] for f in more]
         gj = {"type": "FeatureCollection", "features": feats}
         if not feats:
             print(s["name"], "圖資中找不到", s["rivers"]); continue
-        gj["summary"] = {"rivers": s["rivers"], **summarize(gj, s["bbox"])}
+        gj["summary"] = {"rivers": names, **summarize(gj, s["bbox"])}
         (out / f"{s['id']}.geojson").write_text(json.dumps(gj, ensure_ascii=False, separators=(",", ":")), "utf-8")
         print(s["name"], len(feats), "面", gj["summary"])
 

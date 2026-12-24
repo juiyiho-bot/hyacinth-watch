@@ -11,6 +11,7 @@ HERE = pathlib.Path(__file__).parent
 MASKS = HERE.parent / "web/masks"
 API = "https://earth-search.aws.element84.com/v1/search"
 COLLECTION = "sentinel-2-c1-l2a"
+METHOD = 3                            # 監測範圍的算法版本，改算法時加 1
 BANDS = ("blue", "green", "red", "nir", "swir16")
 
 
@@ -84,25 +85,47 @@ def rgb_image(r, g, b):
     return Image.fromarray((a * 255).astype(np.uint8))
 
 
+def find_bad(folder, scenes, cfg):
+    """與歷次影像比對，找出定位偏移或整片薄雲的影像。回傳 {日期: 原因}。"""
+    if len(scenes) < 5:
+        return {}
+    wet, dark = [], []
+    for s in scenes:
+        _, _, w, ok = core.decode(np.array(Image.open(folder / f"{s['date']}_idx.png")))
+        wet.append(np.where(ok, w, np.nan).astype("float32"))
+        blue = (np.array(Image.open(folder / f"{s['date']}_rgb.jpg"))[..., 2] / 255) ** 1.4 * 0.25
+        dark.append(np.percentile(blue[ok], 2) if ok.any() else 1)
+    ref = np.nan_to_num(np.nanmedian(wet, 0)); haze = np.array(dark) - np.median(dark)
+    bad = {}
+    for s, w, h in zip(scenes, wet, haze):
+        dx, dy, sharp = core.shift(w, ref)
+        if h > cfg["max_haze"]:
+            bad[s["date"]] = "薄雲或霾"
+        elif sharp < 30:
+            bad[s["date"]] = "與歷次影像不符"
+        elif max(abs(dx), abs(dy)) > 1:
+            bad[s["date"]] = f"定位偏移約 {round(float(np.hypot(dx, dy)) * 10)} 公尺"
+    return bad
+
+
 def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
     folder = out / site["id"]
     folder.mkdir(parents=True, exist_ok=True)
-    meta_f, occ_f = folder / "site.json", folder / "occurrence.npz"
+    meta_f = folder / "site.json"
+    (folder / "occurrence.npz").unlink(missing_ok=True)   # 舊版檔案
     g = core.grid_for(site["bbox"])
     old = json.loads(meta_f.read_text("utf-8")) if meta_f.exists() else {}
-    if old.get("grid") != g:          # 範圍改過就重來
+    stale = old.get("method") != METHOD and any(not s["img"] for s in old.get("scenes", []))
+    if old.get("grid") != g or stale:  # 範圍改過，或方法改過而舊影像已移除無法重算：重來
         old = {}
     scenes = {s["date"]: s for s in old.get("scenes", [])}
     checked = set(old.get("checked", []))
     shape = (g["h"], g["w"])
-    if old and occ_f.exists():
-        z = np.load(occ_f); n_ok, n_w = z["ok"].astype(int), z["water"].astype(int)
-    else:
-        n_ok, n_w = np.zeros(shape, int), np.zeros(shape, int)
     mask = load_mask(site["id"], g)
-    corridor = site.get("corridor_m", 0) if mask is not None else 0
-    if corridor:                      # 辮狀河道會改道：河道面外擴成廊帶，再以實測水面篩選
-        mask = core.dilate(mask, round(corridor / 10))
+    if mask is not None:
+        from scipy import ndimage as nd
+        reach = site.get("corridor_m", cfg["corridor_m"]) / 10
+        around = nd.distance_transform_edt(~mask) <= reach
 
     for day, items in find(site["bbox"], start, end, cfg["max_tile_cloud"]).items():
         if day in checked:
@@ -110,7 +133,7 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
         try:
             scl, seen = mosaic(items, "scl", g, reader, True)
             ok = seen & ~np.isin(scl, core.BAD_SCL)
-            area = mask if mask is not None else np.ones(shape, bool)
+            area = around if mask is not None else np.ones(shape, bool)
             if ok[area].mean() < cfg["min_clear"]:
                 checked.add(day); continue
             b = {}
@@ -123,29 +146,37 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
         img = core.encode(*core.indices(b["green"], b["red"], b["nir"], b["swir16"]), ok)
         Image.fromarray(img).save(folder / f"{day}_idx.png")
         rgb_image(b["red"], b["green"], b["blue"]).save(folder / f"{day}_rgb.jpg", quality=82)
-        n_ok += ok; n_w += ok & (core.decode(img)[2] > 0) & (core.decode(img)[0] < cfg["ndvi_sparse"])
         scenes[day] = {"date": day, "ids": [i["id"] for i in items], "img": True}
         checked.add(day)
         print(f"  {day} 已加入")
 
-    if mask is not None and not corridor:
-        domain, kind = mask, "polygon"
-    else:
-        domain, kind = core.water_domain(n_ok, n_w, cfg["water_freq"], cfg["min_obs"]), "auto"
-        if corridor:
-            domain, kind = domain & mask, "corridor"
-    Image.fromarray((domain * 255).astype(np.uint8)).save(folder / "domain.png")
-    np.savez_compressed(occ_f, ok=n_ok.astype("uint16"), water=n_w.astype("uint16"))
     ordered = [scenes[d] for d in sorted(scenes)]
-    for s in ordered:
-        if s["img"]:
-            s.update(core.stats(np.array(Image.open(folder / f"{s['date']}_idx.png")), domain, cfg, g["px_m2"]))
-    for s in [s for s in ordered if s["img"]][:-cfg["max_images"]]:
+    held = [s for s in ordered if s["img"]]
+    for s in held[:-cfg["max_images"]]:
         s["img"] = False              # 舊影像移除，統計值保留
         for suffix in ("idx.png", "rgb.jpg"):
             (folder / f"{s['date']}_{suffix}").unlink(missing_ok=True)
+    held = held[-cfg["max_images"]:]
+    bad = find_bad(folder, held, cfg)
+    n_ok, n_w = np.zeros(shape, int), np.zeros(shape, int)
+    for s in held:
+        s.pop("bad", None)
+        if s["date"] in bad:
+            s["bad"] = bad[s["date"]]; continue
+        ndvi, _, mndwi, ok = core.decode(np.array(Image.open(folder / f"{s['date']}_idx.png")))
+        n_ok += ok; n_w += ok & (mndwi > 0) & (ndvi < cfg["ndvi_sparse"])
+    if mask is not None:
+        domain, kind = core.river_domain(n_ok, n_w, mask, reach, cfg["water_freq"], cfg["min_obs"]), "observed"
+    else:
+        domain, kind = core.water_domain(n_ok, n_w, cfg["water_freq"], cfg["min_obs"]), "auto"
+    Image.fromarray((domain * 255).astype(np.uint8)).save(folder / "domain.png")
+    for s in ordered:
+        if s["img"]:
+            s.update(core.stats(np.array(Image.open(folder / f"{s['date']}_idx.png")), domain, cfg, g["px_m2"]))
+            if s["clear"] < cfg["min_clear"] or "bad" in s:
+                s["cover"] = None     # 河面被雲遮太多或影像品質不佳，不列入曲線
     meta = {**{k: site[k] for k in ("id", "name", "area", "bbox", "note", "source")}, "grid": g,
-            "domain_type": kind,
+            "method": METHOD, "domain_type": kind,
             "domain_m2": int(domain.sum()) * g["px_m2"], "scenes": ordered, "checked": sorted(checked)}
     meta_f.write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
     return meta
@@ -156,8 +187,8 @@ def write_index(conf, out, demo=False):
     rows = []
     for s in conf["sites"]:
         f = out / s["id"] / "site.json"
-        n = len(json.loads(f.read_text("utf-8"))["scenes"]) if f.exists() else 0
-        rows.append({**{k: s[k] for k in keys}, "count": n})
+        m = json.loads(f.read_text("utf-8")) if f.exists() else {"scenes": []}
+        rows.append({**{k: s[k] for k in keys}, "count": sum(s["cover"] is not None for s in m["scenes"]), "domain_m2": m.get("domain_m2")})
     (out / "index.json").write_text(json.dumps(
         {"demo": demo, "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
          "settings": conf["settings"], "sites": rows}, ensure_ascii=False, indent=1), "utf-8")

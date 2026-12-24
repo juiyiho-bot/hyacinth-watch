@@ -63,12 +63,12 @@ function setDomain() {
   for (let i = 0; i < m.length; i++) { const X = i % g.w; if (m[i] && (!m[i - 1] || !m[i + 1] || !m[i - g.w] || !m[i + g.w] || !X || X === g.w - 1)) im.data.set([255, 210, 63, 255], i * 4); }
   x.putImageData(im, 0, 0); S.edge = c;
   const n = m.reduce((s, v) => s + (v ? 1 : 0), 0) * g.px_m2;
-  const z = S.poly ? null : S.sum; $('domainHint').textContent = (S.poly ? '使用你圈繪或匯入的範圍，' : S.site.domain_type === 'corridor' ? '使用河道廊帶內出現過水面的位置，' : S.site.domain_type === 'polygon' ? '使用河段設定的水域範圍，' : '依歷次水面自動推估，建議改用圈繪範圍，') + ha(n) + '。' + (z ? `圖資河川：${z.rivers.join('、')}。河面寬達 30 公尺以上的部分占 ${pct(z.wide30)}，完全落在河面內的像元占 ${pct(z.pure)}。` : '');
+  const z = S.poly ? null : S.sum; $('domainHint').textContent = (S.poly ? '使用你圈繪或匯入的範圍，' : S.site.domain_type === 'observed' ? '以近一年實測水面定出的範圍，' : S.site.domain_type === 'polygon' ? '使用河段設定的水域範圍，' : '依歷次水面自動推估，建議改用圈繪範圍，') + ha(n) + '。' + (z ? `河川：${z.rivers.join('、')}。` : '');
   $('polyRow').hidden = !S.poly; S.found = []; S.hi = null; showPatches(null);
 }
 async function recalc() {
   $('recalc').disabled = true; const id = S.site.id, out = [];
-  const withImg = S.site.scenes.filter(s => s.img);
+  const withImg = S.site.scenes.filter(s => s.img && !s.bad);
   try {
     for (const [i, s] of withImg.entries()) { say(`重算中 ${i + 1}／${withImg.length}`); out.push({ date: s.date, ...H.stats(H.classify(await idx(s.date), S.th), S.domain, S.site.grid.px_m2) }); if (S.site.id !== id) return; }
     S.series = out; S.custom = true; say(''); chart();
@@ -94,7 +94,7 @@ async function openSite(id) {
     const dm = (await bitmapData(`${S.root}/${id}/domain.png`)).data; if (S.site !== site) return;
     S.base0 = new Uint8Array(site.grid.w * site.grid.h); for (let i = 0; i < S.base0.length; i++) S.base0[i] = dm[i * 4] > 127 ? 1 : 0;
   } catch { return none('資料載入失敗，請重新整理再試。'); }
-  const im = S.site.scenes.filter(s => s.img); S.series = S.site.scenes; S.custom = false;
+  const im = S.site.scenes.filter(s => s.img && !s.bad); S.series = S.site.scenes; S.custom = false;
   if (!im.length) return none('這個河段目前沒有晴空足夠的影像。');
   for (const k of ['dateA', 'dateB']) $(k).replaceChildren(...im.map(s => el('option', s.date, { value: s.date })));
   // 預設比較覆蓋率最高的一期與最新一期
@@ -183,7 +183,7 @@ function chart() {
   for (let i = 0; i < 400; i++) { m.setUTCMonth(m.getUTCMonth() + step); if (+m > t1) break; const x = X(+m); if (x - px < 52 || x > w - 30) continue; px = x; N('text', { x, y: 143, 'text-anchor': 'middle' }, (m.getUTCMonth() ? '' : m.getUTCFullYear() + '/') + (m.getUTCMonth() + 1) + '月'); }
   for (const [k, c] of [[S.a, 'var(--a)'], [S.b, 'var(--b)']]) if (k) N('line', { x1: X(T({ date: k })), x2: X(T({ date: k })), y1: 6, y2: 118, stroke: c, 'stroke-width': 3 });
   N('path', { class: 'l', d: d.map((q, i) => (i ? 'L' : 'M') + X(T(q)).toFixed(1) + ' ' + Y(q.cover).toFixed(1)).join('') });
-  for (const q of d) { N('circle', { cx: X(T(q)), cy: Y(q.cover), r: 5 }); const c = N('circle', { class: 'hit', cx: X(T(q)), cy: Y(q.cover), r: 13 }); const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = `${q.date} 覆蓋率 ${pct(q.cover)}，可觀測 ${Math.round(q.clear * 100)}%`; c.append(t); c.addEventListener('click', () => S.site.scenes.some(z => z.date === q.date && z.img) ? setDate('b', q.date) : say('這一期的影像已移除，只保留統計值。')); }
+  for (const q of d) { N('circle', { cx: X(T(q)), cy: Y(q.cover), r: 5 }); const c = N('circle', { class: 'hit', cx: X(T(q)), cy: Y(q.cover), r: 13 }); const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = `${q.date} 覆蓋率 ${pct(q.cover)}，可觀測 ${Math.round(q.clear * 100)}%`; c.append(t); c.addEventListener('click', () => S.site.scenes.some(z => z.date === q.date && z.img && !z.bad) ? setDate('b', q.date) : say('這一期的影像已移除，只保留統計值。')); }
   $('chartNote').textContent = S.custom ? '依目前門檻與範圍重算' : '預設門檻；點圓點可設為 B 期';
 }
 // ---- 變化與清單 ----
@@ -249,7 +249,7 @@ const roChart = new ResizeObserver(() => { chart(); paint(); }); roChart.observe
   $('demoBar').hidden = !S.index.demo; $('baseRow').hidden = S.index.demo; defaults();
   $('site').replaceChildren(...S.index.sites.map(s => el('option', s.name + (s.count ? '' : '　尚無影像'), { value: s.id })));
   for (const s of S.index.sites) { if (s.id === 'demo') continue; const d = el('div'); d.append(el('b', `${s.name}（${s.area}）`), el('div', s.note));
-    fetch(`masks/${s.id}.geojson`).then(r => r.json()).then(j => { if (j.summary) d.append(el('div', `水域 ${j.summary.area_ha} 公頃；寬 30 公尺以上占 ${pct(j.summary.wide30)}；完全落在河面內的像元 ${pct(j.summary.pure)}`)); }).catch(() => {}); if (/^https:/.test(s.source)) d.append(el('a', '資料出處', { href: s.source, target: '_blank', rel: 'noopener' })); $('siteTable').append(d); }
+    if (s.domain_m2) d.append(el('div', `監測水域 ${ha(s.domain_m2)}，已收錄 ${s.count} 期影像`)); if (/^https:/.test(s.source)) d.append(el('a', '資料出處', { href: s.source, target: '_blank', rel: 'noopener' })); $('siteTable').append(d); }
   const first = S.index.sites.find(s => s.count) || S.index.sites[0]; $('site').value = first.id; await openSite(first.id);
 })();
 }

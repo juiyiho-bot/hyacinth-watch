@@ -111,11 +111,21 @@ def coverage(geojson, g, sub=5):
     return acc.reshape(g["h"], sub, g["w"], sub).mean((1, 3))
 
 
-def dilate(mask, px):
-    """圓形外擴 px 個像元。"""
-    out = mask.copy(); h, w = mask.shape
-    for dy in range(-px, px + 1):
-        for dx in range(-px, px + 1):
-            if dx * dx + dy * dy <= px * px and (dx or dy):
-                out[max(0, dy):h + min(0, dy), max(0, dx):w + min(0, dx)] |= mask[max(0, -dy):h + min(0, -dy), max(0, -dx):w + min(0, -dx)]
-    return out
+def river_domain(n_ok, n_water, rivers, corridor_px, freq, min_obs, min_px=10):
+    """監測範圍：河道圖資周邊 corridor_px 內、曾在足夠比例的晴空影像中呈現水面、
+    而且與圖資河道相連的像元。圖資只用來指出是哪條河，實際位置以影像為準。"""
+    from scipy import ndimage as nd
+    near = nd.distance_transform_edt(~rivers) <= corridor_px
+    lab, _ = nd.label(water_domain(n_ok, n_water, freq, min_obs) & near)
+    size = np.bincount(lab.ravel())
+    keep = [k for k in np.unique(lab[rivers]) if k and size[k] >= min_px]
+    return np.isin(lab, keep)
+
+
+def shift(img, ref):
+    """相位相關：img 相對 ref 往東、往北偏了幾個像元，以及相關峰值的銳利程度。"""
+    a = np.where(np.isnan(img), 0, img - np.nanmean(img)); b = ref - ref.mean()
+    x = np.fft.rfft2(a) * np.conj(np.fft.rfft2(b))
+    c = np.fft.irfft2(x / np.maximum(np.abs(x), 1e-6), s=ref.shape)
+    h, w = ref.shape; dy, dx = np.unravel_index(np.argmax(c), c.shape)
+    return (int(dx) + w // 2) % w - w // 2, -((int(dy) + h // 2) % h - h // 2), float(c.max() / max(c.std(), 1e-12))

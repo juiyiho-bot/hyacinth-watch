@@ -3,7 +3,7 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "pipeline"))
 import core, update
 TH = {"ndvi_sparse": .3, "ndvi_dense": .6, "fai_min": .02}
-CFG = {**TH, "max_tile_cloud": 60, "min_clear": .7, "max_images": 2, "water_freq": .2, "min_obs": 2}
+CFG = {**TH, "max_tile_cloud": 60, "min_clear": .7, "max_images": 2, "water_freq": .2, "min_obs": 2, "corridor_m": 50, "max_haze": .025}
 
 
 def px(*rows):
@@ -77,11 +77,6 @@ def test_narrow_area_unbiased():
     assert abs(core.coverage({"type": "Polygon", "coordinates": [r]}, g).sum() * 100 / true - 1) < .01
 
 
-def test_dilate():
-    m = np.zeros((21, 21), bool); m[10, 10] = True
-    d = core.dilate(m, 5); assert d[10, 15] and d[5, 10] and not d[5, 5] and d.sum() == 81
-
-
 def test_tm2():
     import build_masks as b
     x, y = b.tm2(121.0, 0.0); assert abs(x - 250000) < 1e-6 and abs(y) < 1e-6
@@ -89,13 +84,13 @@ def test_tm2():
 
 
 def test_corridor():
-    site = {"id": "_t", "name": "t", "area": "", "bbox": [120.0, 22.0, 120.01, 22.01], "note": "", "source": "", "corridor_m": 50}
+    site = {"id": "_t", "name": "t", "area": "", "bbox": [120.0, 22.0, 120.01, 22.01], "note": "", "source": "", "corridor_m": 50, "max_haze": .025}
     f = update.MASKS / "_t.geojson"
     f.write_text(json.dumps({"type": "Polygon", "coordinates": [[[120.004, 22.0], [120.005, 22.0], [120.005, 22.01], [120.004, 22.01], [120.004, 22.0]]]}))
     wet = dict(zip(update.BANDS, (.05, .07, .05, .03, .015))); land = dict(zip(update.BANDS, (.04, .08, .06, .33, .2)))
-    def reader(a, g, cat=False):          # 水路在河道面東側 20 公尺外，另有一處遠方魚塭
+    def reader(a, g, cat=False):          # 水路與河道面重疊並向東偏，旁邊有不相連的魚塭，遠方也有
         v = np.full((g["h"], g["w"]), 6.0 if a == "scl" else land[a])
-        if not cat: v[:, 55:57] = wet[a]; v[:, 80:90] = wet[a]
+        if not cat: v[:, 48:56] = wet[a]; v[:, 57:59] = wet[a]; v[:, 80:90] = wet[a]
         return v.astype("float32"), np.ones(v.shape, bool)
     try:
         with tempfile.TemporaryDirectory() as t:
@@ -104,7 +99,22 @@ def test_corridor():
             dom = np.array(update.Image.open(pathlib.Path(t) / "_t/domain.png")) > 0
     finally:
         f.unlink()
-    assert m["domain_type"] == "corridor" and set(np.where(dom.any(0))[0]) == {55, 56}
+    assert m["domain_type"] == "observed" and set(np.where(dom.any(0))[0]) == set(range(48, 56))
+
+
+def test_bad_images():
+    rng = np.random.default_rng(1); H, W = 120, 160
+    base = rng.random((H // 8, W // 8)).repeat(8, 0).repeat(8, 1)
+    with tempfile.TemporaryDirectory() as t:
+        t = pathlib.Path(t); sc = [{"date": f"2026-01-{d:02d}"} for d in range(1, 9)]
+        for i, s in enumerate(sc):
+            w = np.roll(base, (-9, -6), (0, 1)) if i == 3 else base          # 往北 9、往西 6
+            w = w - .5 + rng.normal(0, .03, (H, W)); z = np.zeros((H, W))
+            update.Image.fromarray(core.encode(z, z, w, z == 0)).save(t / f"{s['date']}_idx.png")
+            b = .04 + .05 * base + (.05 if i == 6 else 0)
+            update.rgb_image(b, b, b).save(t / f"{s['date']}_rgb.jpg", quality=95)
+        bad = update.find_bad(t, sc, CFG)
+    assert bad == {"2026-01-04": "定位偏移約 108 公尺", "2026-01-07": "薄雲或霾"}, bad
 
 
 def test_config():
