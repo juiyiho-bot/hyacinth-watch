@@ -139,13 +139,15 @@ def test_history_picks_clearest_month():
             out = pathlib.Path(t); live = [f"2026-01-{i:02d}" for i in range(1, 7)]
             update.update_site(site, CFG, out, None, None, lambda *_: {d: item(d) for d in live}, reader)
             more = [f"2020-0{m}-15" for m in (1, 2, 3, 4)]
-            r = history.run_site(site, CFG, out, "2020-01-01", "2020-12-31", lambda *_: {d: item(d) for d in (*more, *cloudy)}, reader)
+            r = history.run_site(site, CFG, out, "2020-01-01", "2020-12-31", lambda *_: {d: item(d) for d in (*more, *cloudy)}, reader, events={"2020": "2020-06-01"})
     finally:
         f.unlink()
     m = r["months"]
     assert m["2020-05"]["date"] == "2020-05-05" and m["2020-08"]["date"] is None, (m, r["rejected"])
     assert m["2020-07"]["date"] is None and "定位不符" in r["rejected"]["2020-07-01"], r["rejected"]
     s = {q["date"]: q for q in r["scenes"]}
+    assert r["events"]["2020"] == {"date": "2020-06-01", "before": "2020-05-05", "after": "2020-06-10"}
+    assert history.first_rain({"2020-03-01": 300, "2020-05-01": 60, "2020-05-02": None, "2020-05-03": 45, "2020-06-01": 200}) == {"2020": "2020-05-03"}
     assert s["2020-04-15"]["cover"] == 0 and .2 < s["2020-06-10"]["cover"] < .4, s["2020-06-10"]
 
 

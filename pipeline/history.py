@@ -12,10 +12,22 @@ import core, update
 
 COLLECTIONS = ("sentinel-2-c1-l2a", "sentinel-2-l2a")   # 前者缺的日期才用後者
 MIN_CLEAR, TRIES = 0.5, 4
+RAIN_DAYS, RAIN_MM, NEAR = 3, 100, 75      # 每年 4 月起首次三日累積達 100 毫米；前後各找 75 天內的影像
+
+
+def first_rain(rain):
+    """{年: 日期}：每年第一場大雨的估計日。"""
+    out, keys = {}, sorted(rain)
+    for i, k in enumerate(keys):
+        y = k[:4]
+        if y not in out and k[5:7] >= "04" and sum(rain[q] or 0 for q in keys[max(0, i - RAIN_DAYS + 1):i + 1]) >= RAIN_MM:
+            out[y] = k
+    return out
 
 
 def search(bbox, start, end, max_cloud=85, fetch=update.get_json):
-    """{日期: [item…]}。舊集合只用處理基線 04.00 以前的影像：之後的版本位移處理不一致。"""
+    """{日期: [item…]}。舊集合的反射率位移已經扣除（boa_offset_applied）或本來就沒有（基線 04.00 以前），
+    但中繼資料仍寫 -0.1，照抄會重複扣除，所以改成 0。"""
     out = {}
     for c in COLLECTIONS:
         q = {"collections": c, "bbox": ",".join(map(str, bbox)), "limit": 100, "datetime": f"{start}T00:00:00Z/{end}T23:59:59Z"}
@@ -27,9 +39,9 @@ def search(bbox, start, end, max_cloud=85, fetch=update.get_json):
                 if p.get("eo:cloud_cover", 100) > max_cloud:
                     continue
                 if c == "sentinel-2-l2a":
-                    if float(p.get("s2:processing_baseline", "99")) >= 4:
+                    if not p.get("earthsearch:boa_offset_applied") and float(p.get("s2:processing_baseline", "99")) >= 4:
                         continue
-                    for a in it["assets"].values():     # 04.00 以前沒有加法位移
+                    for a in it["assets"].values():
                         for b in a.get("raster:bands", []):
                             b["offset"] = 0
                 days.setdefault(p["datetime"][:10], []).append(it)
@@ -65,7 +77,7 @@ def load(items, ok, g, reader):
     return b, ok
 
 
-def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, extra=()):
+def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, events=None):
     folder = out / site["id"]; hist = folder / "hist"; hist.mkdir(parents=True, exist_ok=True)
     meta = json.loads((folder / "site.json").read_text("utf-8")); g = meta["grid"]
     hf = hist / "hist.json"
@@ -127,8 +139,12 @@ def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, 
             pick = next((d for d in cand[:TRIES] if take(d, "month")), None)
             best = max((clear[d] for d in clear if d[:7] == key), default=None)
             months[key] = {"date": pick, "candidates": sum(d[:7] == key for d in clear), "best_clear": best}
-    for d, why in extra:
-        take(d, why)
+    pairs, gap = {}, lambda a, b: (dt.date.fromisoformat(a) - dt.date.fromisoformat(b)).days
+    for y, e in (events or {}).items():
+        usable = sorted(d for d in clear if clear[d] >= MIN_CLEAR and d in days)
+        before = next((d for d in reversed(usable) if 0 < gap(e, d) <= NEAR and take(d, "before")), None)
+        after = next((d for d in usable if 0 < gap(d, e) <= NEAR and take(d, "after")), None)
+        pairs[y] = {"date": e, "before": before, "after": after}
 
     # 監測範圍逐年計算：用前後各一年的影像，跟著河道變遷走
     ordered = [scenes[d] for d in sorted(scenes)]; domains = {}
@@ -145,7 +161,7 @@ def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, 
                 s.update(core.stats(arr[s["date"]], dom, cfg, g["px_m2"]))
                 if s["clear"] < MIN_CLEAR:
                     s["cover"] = None
-    res = {"grid": g, "domains_m2": domains, "months": months, "scenes": ordered, "rejected": rejected, "clear": clear}
+    res = {"grid": g, "domains_m2": domains, "months": months, "scenes": ordered, "rejected": rejected, "clear": clear, "events": pairs}
     hf.write_text(json.dumps(res, ensure_ascii=False), "utf-8")
     print(f"  選出 {sum(bool(m['date']) for m in months.values())}／{len(months)} 個月，剔除 {len(rejected)} 張")
     return res
@@ -159,6 +175,7 @@ def rain(site, out, start, end):
          "daily": "precipitation_sum", "timezone": "Asia/Taipei"}
     d = update.get_json("https://archive-api.open-meteo.com/v1/archive?" + urllib.parse.urlencode(q))["daily"]
     (out / site["id"] / "hist" / "rain.json").write_text(json.dumps(dict(zip(d["time"], d["precipitation_sum"]))), "utf-8")
+    return dict(zip(d["time"], d["precipitation_sum"]))
 
 
 def main():
@@ -172,14 +189,16 @@ def main():
     bad = 0; todo = [s for s in conf["sites"] if a.site in (None, "", s["id"])]
     for s in todo:
         print(s["name"], flush=True)
+        (a.out / s["id"] / "hist").mkdir(parents=True, exist_ok=True)
         try:
-            run_site(s, conf["settings"], a.out, start, end, extra=[tuple(x) for x in events.get(s["id"], [])])
+            when = first_rain(rain(s, a.out, start, min(end, (last - dt.timedelta(days=6)).isoformat())))
         except Exception as e:
-            import traceback; traceback.print_exc(); bad += 1; continue
+            when = {}; print(f"  雨量讀取失敗：{type(e).__name__} {e}")
+        when.update(events.get(s["id"], {})); when.update(events.get("全部", {}))   # events.json 的實際事件日優先
         try:
-            rain(s, a.out, start, min(end, (last - dt.timedelta(days=6)).isoformat()))
-        except Exception as e:
-            print(f"  雨量讀取失敗：{type(e).__name__} {e}")
+            run_site(s, conf["settings"], a.out, start, end, events=when)
+        except Exception:
+            import traceback; traceback.print_exc(); bad += 1
     if bad == len(todo):
         raise SystemExit("全部失敗")
 
