@@ -117,6 +117,38 @@ def test_bad_images():
     assert bad == {"2026-01-04": "定位偏移約 108 公尺", "2026-01-07": "薄雲或霾"}, bad
 
 
+def test_history_picks_clearest_month():
+    import history
+    site = {"id": "_h", "name": "t", "area": "", "bbox": [120.0, 22.0, 120.012, 22.012], "note": "", "source": ""}
+    f = update.MASKS / "_h.geojson"
+    f.write_text(json.dumps({"type": "Polygon", "coordinates": [[[120.005, 22.0], [120.007, 22.0], [120.007, 22.012], [120.005, 22.012], [120.005, 22.0]]]}))
+    wet = dict(zip(update.BANDS, (.05, .07, .05, .03, .015))); land = dict(zip(update.BANDS, (.04, .08, .06, .33, .2)))
+    tex = np.random.default_rng(2).random((40, 40)).repeat(4, 0).repeat(4, 1)
+    cloudy = {"2020-05-05": 30, "2020-05-25": 200, "2020-06-10": 0, "2020-07-01": 0}      # 上方被雲遮住的列數
+    def reader(a, g, cat=False):
+        d, n = a; H, W = g["h"], g["w"]
+        if cat:
+            v = np.full((H, W), 6); v[:cloudy.get(d, 0)] = 9; return v.astype("uint8"), np.ones((H, W), bool)
+        v = land[n] * ((1.3 - .6 * tex[:H, :W]) if n == 'swir16' else (.8 + .4 * tex[:H, :W])); v[:, W // 2 - 8:W // 2 + 8] = wet[n]
+        if d == "2020-06-10": v[:40, W // 2 - 8:W // 2 + 8] = land[n]                    # 六月有漂浮植生
+        if d == "2020-07-01": v = np.roll(v, 5, 1)                                       # 七月整張偏移
+        return v.astype("float32"), np.ones((H, W), bool)
+    item = lambda d: [{"id": d, "assets": {n: (d, n) for n in (*update.BANDS, "scl")}}]
+    try:
+        with tempfile.TemporaryDirectory() as t:
+            out = pathlib.Path(t); live = [f"2026-01-{i:02d}" for i in range(1, 7)]
+            update.update_site(site, CFG, out, None, None, lambda *_: {d: item(d) for d in live}, reader)
+            more = [f"2020-0{m}-15" for m in (1, 2, 3, 4)]
+            r = history.run_site(site, CFG, out, "2020-01-01", "2020-12-31", lambda *_: {d: item(d) for d in (*more, *cloudy)}, reader)
+    finally:
+        f.unlink()
+    m = r["months"]
+    assert m["2020-05"]["date"] == "2020-05-05" and m["2020-08"]["date"] is None, (m, r["rejected"])
+    assert m["2020-07"]["date"] is None and "定位不符" in r["rejected"]["2020-07-01"], r["rejected"]
+    s = {q["date"]: q for q in r["scenes"]}
+    assert s["2020-04-15"]["cover"] == 0 and .2 < s["2020-06-10"]["cover"] < .4, s["2020-06-10"]
+
+
 def test_config():
     c = json.loads((update.HERE / "sites.json").read_text("utf-8"))
     assert len({s["id"] for s in c["sites"]}) == len(c["sites"])
