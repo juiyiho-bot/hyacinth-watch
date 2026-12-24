@@ -1,0 +1,106 @@
+{
+ "_說明": "bbox = [西, 南, 東, 北] WGS84。rivers 是河道圖資裡的河川名稱，供 build_masks.py 使用。corridor_m 用於會改道的河川。",
+ "settings": {
+  "lookback_days": 365,
+  "max_tile_cloud": 60,
+  "min_clear": 0.7,
+  "max_images": 40,
+  "water_freq": 0.2,
+  "min_obs": 3,
+  "ndvi_sparse": 0.3,
+  "ndvi_dense": 0.6,
+  "fai_min": 0.02
+ },
+ "sites": [
+  {
+   "id": "donggang",
+   "name": "東港溪下游",
+   "area": "屏東縣",
+   "bbox": [120.44, 22.462, 120.485, 22.515],
+   "note": "水利署早年公告列為孳生河段（約 7 公里）；2014、2015、2020 年均有布袋蓮漂至東港碼頭的報導。",
+   "source": "https://www.wra.gov.tw/NewsAll_Content.aspx?n=6272&s=60133",
+   "rivers": [
+    "東港溪"
+   ]
+  },
+  {
+   "id": "gaoping-weir",
+   "name": "高屏溪攔河堰周邊",
+   "area": "高雄市／屏東縣",
+   "bbox": [120.414, 22.635, 120.462, 22.71],
+   "note": "公共給水取水口，建議列入預警；近年孳生情形待現地確認。辮狀河道會改道，改以河道外擴 150 公尺內實際出現過水面的位置統計。",
+   "source": "",
+   "rivers": [
+    "高屏溪"
+   ],
+   "corridor_m": 150
+  },
+  {
+   "id": "agongdian",
+   "name": "阿公店溪（岡山）",
+   "area": "高雄市",
+   "bbox": [120.212, 22.78, 120.347, 22.815],
+   "note": "水利署早年公告列河華橋至前洲橋下游，當時覆蓋率 90% 以上。",
+   "source": "https://www.wra.gov.tw/NewsAll_Content.aspx?n=6272&s=60133",
+   "rivers": [
+    "阿公店溪"
+   ]
+  },
+  {
+   "id": "dianbao",
+   "name": "典寶溪排水",
+   "area": "高雄市",
+   "bbox": [120.253, 22.715, 120.32, 22.776],
+   "note": "水利署早年公告列橋仔頭橋至鹽埔橋，當時覆蓋率 90% 以上。",
+   "source": "https://www.wra.gov.tw/NewsAll_Content.aspx?n=6272&s=60133",
+   "rivers": [
+    "典寶溪"
+   ]
+  },
+  {
+   "id": "yanshui",
+   "name": "鹽水溪（本流）",
+   "area": "臺南市",
+   "bbox": [120.136, 22.992, 120.275, 23.07],
+   "note": "水利署早年公告列為孳生河段，當時覆蓋率 90% 以上。目前只統計鹽水溪本流；圖資沒有鹽水溪排水，需另外圈繪。",
+   "source": "https://www.wra.gov.tw/NewsAll_Content.aspx?n=6272&s=60133",
+   "rivers": [
+    "鹽水溪"
+   ]
+  },
+  {
+   "id": "zengwen-drain",
+   "name": "曾文溪排水（下游段）",
+   "area": "臺南市",
+   "bbox": [120.105, 23.018, 120.185, 23.085],
+   "note": "水利署早年公告列台江大道橋至 10 號橋（約 5 公里）。圖資以「鹿耳門溪」收錄下游段，上游段需另外圈繪。",
+   "source": "https://www.wra.gov.tw/NewsAll_Content.aspx?n=6272&s=60133",
+   "rivers": [
+    "鹿耳門溪"
+   ]
+  },
+  {
+   "id": "sanye",
+   "name": "三爺溪排水",
+   "area": "臺南市",
+   "bbox": [120.189, 22.918, 120.257, 23.0],
+   "note": "水利署早年公告列仁德橋至文賢橋（約 2 公里）。",
+   "source": "https://www.wra.gov.tw/NewsAll_Content.aspx?n=6272&s=60133",
+   "rivers": [
+    "三爺宮溪"
+   ]
+  },
+  {
+   "id": "jiangjun",
+   "name": "將軍溪",
+   "area": "臺南市",
+   "bbox": [120.083, 23.162, 120.214, 23.242],
+   "note": "2026 年 6 月大雨後布袋蓮沖至出海口潟湖，市府在上游打撈約 1,200 噸。",
+   "source": "https://www.ctee.com.tw/news/20260611701117-431401",
+   "rivers": [
+    "將軍溪",
+    "將軍溪上游線"
+   ]
+  }
+ ]
+}

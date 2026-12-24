@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>南部布袋蓮觀測站</title>
+<meta name="claude:search" content="布袋蓮（漂浮水生植物）衛星監測平台：左右滑動比較兩期影像、檢視植生與漂浮藻類指標、覆蓋率時間曲線、篩選新增與消退區塊並匯出巡查清單。紫色調地圖介面，內附模擬示範資料。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 40 40" aria-hidden="true"><g fill="#c9b8f2"><ellipse cx="20" cy="9" rx="5" ry="8"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(60 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(120 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(180 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(240 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(300 20 20)"/></g><ellipse cx="20" cy="10" rx="2.2" ry="4" fill="#ffd23f"/></svg>
+  <h1>南部布袋蓮觀測站</h1>
+  <label class="site">河段 <select id="site"></select></label>
+  <button id="openInfo">資料與方法</button>
+</header>
+<p id="demoBar" hidden></p>
+<main>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="cmp" aria-selected="true">影像比對</button><button role="tab" data-tab="chg" aria-selected="false">變化篩選</button><button role="tab" data-tab="list" aria-selected="false">巡查清單 <span id="nList">0</span></button>
+    </div>
+    <section id="tab-cmp">
+      <div class="pair">
+        <label><i class="a">A</i> 左側日期<select id="dateA"></select></label>
+        <label><i class="b">B</i> 右側日期<select id="dateB"></select></label>
+      </div>
+      <button id="swap" class="plain">左右對調</button>
+      <h2>圖層</h2>
+      <div class="layers" id="layers"></div>
+      <label class="range">影像不透明度 <output id="oOp">100%</output><input type="range" id="opacity" min="0" max="100" value="100"></label>
+      <label class="check"><input type="checkbox" id="showDomain" checked> 顯示水域範圍</label>
+      <label class="check" id="baseRow"><input type="checkbox" id="showBase" checked> 臺灣通用電子地圖底圖</label>
+      <h2>判釋門檻</h2>
+      <label class="range">漂浮植生 NDVI ≥ <output id="oS"></output><input type="range" id="thS" min="0.1" max="0.6" step="0.01"></label>
+      <label class="range">濃密 NDVI ≥ <output id="oD"></output><input type="range" id="thD" min="0.4" max="0.9" step="0.01"></label>
+      <label class="range">FAI ≥ <output id="oF"></output><input type="range" id="thF" min="-0.05" max="0.15" step="0.005"></label>
+      <div class="row"><button id="recalc">重算整條曲線</button><button id="resetTh" class="plain">還原預設</button></div>
+      <h2>分析範圍</h2>
+      <p class="hint" id="domainHint"></p>
+      <div class="row"><button id="draw">圈繪範圍</button><label class="btn">匯入 GeoJSON<input type="file" id="file" accept=".geojson,.json"></label></div>
+      <div class="row" id="polyRow" hidden><button id="exportPoly">匯出範圍</button><button id="clearPoly" class="plain">清除範圍</button></div>
+    </section>
+    <section id="tab-chg" hidden>
+      <p class="hint" id="chgHint"></p>
+      <div class="seg"><button data-kind="grow" aria-pressed="true">新增</button><button data-kind="shrink" aria-pressed="false">消退</button></div>
+      <label class="range">最小面積 <output id="oMin"></output><input type="range" id="minA" min="200" max="10000" step="100" value="1000"></label>
+      <button id="scan" class="main">篩選變化區塊</button>
+      <div id="patches"></div>
+    </section>
+    <section id="tab-list" hidden>
+      <p class="hint">現場確認物種後記在這裡，匯出的紀錄可用來校正判釋門檻。清單只存在這台裝置的瀏覽器，請記得匯出。</p>
+      <div id="listBox"></div>
+      <div class="row"><button id="expGeo">匯出 GeoJSON</button><button id="expCsv">匯出 CSV</button></div>
+    </section>
+    <p id="msg" role="status"></p>
+  </aside>
+  <div class="right">
+    <div id="map">
+      <canvas id="cv" tabindex="0" aria-label="地圖。拖曳平移、滾輪縮放、點選查值。"></canvas>
+      <div class="tag a" id="tagA"></div><div class="tag b" id="tagB"></div>
+      <input type="range" id="swipe" min="0" max="100" value="50" step="0.5" aria-label="左右比對位置">
+      <div class="zoom"><button id="zin" aria-label="放大">＋</button><button id="zout" aria-label="縮小">－</button><button id="home" aria-label="回到全河段">⌂</button></div>
+      <div id="legend"></div>
+      <div id="drawBar" hidden>點選地圖加入頂點 <button id="drawDone">完成</button><button id="drawUndo">退回一點</button><button id="drawCancel">取消</button></div>
+      <div id="pop" hidden></div>
+      <div id="attr"></div>
+    </div>
+    <div id="empty" hidden></div>
+    <div id="panel">
+      <div class="kpi" id="kpi"></div>
+      <div class="chart"><div class="chartHead"><b>漂浮植生覆蓋率</b><span id="chartNote"></span></div><svg id="chart" role="img" aria-label="各日期漂浮植生覆蓋率"></svg></div>
+    </div>
+  </div>
+</main>
+<dialog id="info">
+  <button id="closeInfo" aria-label="關閉">關閉</button>
+  <h2>資料與方法</h2>
+  <h3>影像來源</h3>
+  <p>Copernicus Sentinel-2 L2A（Collection 1）地表反射率，經 Element 84 Earth Search 目錄取得，免帳號。可見光與近紅外 10 公尺，短波紅外與雲遮罩原始解析度為 20 公尺，統一取樣到 10 公尺。</p>
+  <h3>判釋步驟</h3>
+  <ol>
+    <li>用 SCL 圖層剔除雲、雲影、卷雲與缺值；分析範圍內晴空不足七成的影像不採用。</li>
+    <li>計算 NDVI ＝（近紅外－紅）÷（近紅外＋紅）、MNDWI ＝（綠－短波紅外）÷（綠＋短波紅外）。</li>
+    <li>計算 FAI（漂浮藻類指標）＝ 近紅外 －［紅 ＋（短波紅外－紅）×（832.8－664.6）÷（1613.7－664.6）］。</li>
+    <li>只在水域範圍內判釋。NDVI 與 FAI 同時達門檻者為漂浮植生，再依 NDVI 分稀疏與濃密；其餘 MNDWI &gt; 0 為水面。</li>
+    <li>覆蓋率 ＝ 漂浮植生面積 ÷ 範圍內沒有被雲遮住的面積。</li>
+  </ol>
+  <h3>解讀限制</h3>
+  <ul>
+    <li>判釋結果是「漂浮植生」，不等於布袋蓮。大萍、荷花、水面藻華、高灘地草生都可能被納入，物種須現場確認。</li>
+    <li>預設門檻是起始值，尚未用南部的現地資料校正，發布數據前應先完成精度評估。</li>
+    <li>一個像元 10 公尺見方。河寬不到約 30 公尺的水路，多數像元混有岸邊植生，面積僅供參考。</li>
+    <li>雨季雲多，影像會中斷，而布袋蓮常在大雨後快速漂移，不能只靠光學影像做即時預警。</li>
+    <li>水域範圍取自河道圖資，圖資測製後的河道變遷不會反映。高屏溪會改道，改用河道外擴 150 公尺內實際出現過水面的位置，因此會漏掉從未露出水面的地方。</li>
+  </ul>
+  <h3>監測河段</h3><div id="siteTable"></div>
+  <p class="hint">介面構想參考 LTSER 花蓮站「鳳林地景觀測站」，程式為重新撰寫。底圖：內政部國土測繪中心。</p>
+</dialog>
+<script src="core.js"></script><script src="app.js"></script>
+</body>
+</html>

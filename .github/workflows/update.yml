@@ -1,0 +1,45 @@
+name: 更新衛星資料並發布
+on:
+  schedule: [{cron: "23 22 * * 1,4"}]   # 臺灣時間每週二、五 06:23
+  workflow_dispatch:
+    inputs:
+      site: {description: "只更新這個河段 id（留空＝全部）", default: ""}
+      days: {description: "回溯天數（留空＝用設定值）", default: ""}
+  push: {branches: [main]}
+permissions: {contents: write, pages: write, id-token: write}
+concurrency: {group: update, cancel-in-progress: false}
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    environment: {name: github-pages, url: "${{ steps.deploy.outputs.page_url }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5   # 放最前面：Pages 沒設定好就早點失敗
+      - name: 取回既有資料（data 分支）
+        run: |
+          mkdir -p web/data
+          if git ls-remote --exit-code --heads origin data; then
+            git fetch --depth 1 origin data
+            git archive FETCH_HEAD | tar -x -C web/data
+          fi
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: pipeline/requirements.txt}
+      - run: pip install -r pipeline/requirements.txt
+      - run: python tests/test_core.py
+      - name: 更新影像
+        env: {SITE: "${{ inputs.site }}", DAYS: "${{ inputs.days }}"}
+        run: python -u pipeline/update.py --out web/data ${SITE:+--site "$SITE"} ${DAYS:+--days "$DAYS"}
+      - name: 存回 data 分支（只留最新一版，儲存庫不會愈長愈大）
+        run: |
+          cd web/data
+          rm -rf .git && git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "更新監測資料"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+          rm -rf .git
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: web}
+      - id: deploy
+        uses: actions/deploy-pages@v4
