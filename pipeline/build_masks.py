@@ -103,7 +103,7 @@ def main(shp):
         gj = {"type": "FeatureCollection", "features": feats}
         if not feats:
             print(s["name"], "圖資中找不到", s["rivers"]); continue
-        gj["summary"] = {"rivers": names, **summarize(gj, s["bbox"])}
+        gj["summary"] = {"rivers": list(dict.fromkeys(names)), **summarize(gj, s["bbox"])}
         (out / f"{s['id']}.geojson").write_text(json.dumps(gj, ensure_ascii=False, separators=(",", ":")), "utf-8")
         print(s["name"], len(feats), "面", gj["summary"])
 
