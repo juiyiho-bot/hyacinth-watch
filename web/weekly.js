@@ -15,15 +15,15 @@ const tag = k => el('span', NAME[k], { class: 'st s-' + k });
 const latest = id => { for (let i = W.i; i >= 0; i--) if (at(id, i)) return at(id, i); return null; };
 
 // ---- 總覽地圖：內政部底圖，標籤放在海上 ----
-const Z = 10, N = 2 ** Z, tx = lon => (lon + 180) / 360 * N, ty = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * N;
-const B = { x0: tx(119.72), x1: tx(120.62), y0: ty(23.28), y1: ty(22.4) };
+const Z = 9, N = 2 ** Z, tx = lon => (lon + 180) / 360 * N, ty = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * N;
+const B = { x0: tx(119.45), x1: tx(121.15), y0: ty(24.86), y1: ty(22.38) };
 function buildMap() {
   const box = $('wkMap'), w = B.x1 - B.x0, h = B.y1 - B.y0; box.style.aspectRatio = `${w}/${h}`; const base = el('div', null, { class: 'tiles' });
   if (!W.idx.demo) for (let X = Math.floor(B.x0); X < B.x1; X++) for (let Y = Math.floor(B.y0); Y < B.y1; Y++) { const im = el('img', null, { src: `https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/${Z}/${Y}/${X}`, alt: '', draggable: 'false' }); im.style.cssText = `left:${(X - B.x0) / w * 100}%;top:${(Y - B.y0) / h * 100}%;width:${100 / w}%;height:${100 / h}%`; base.append(im); }
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none'); box.replaceChildren(base, svg);
   const p = W.idx.sites.map(s => { const [a, b, c, d] = s.bbox; return { s, x: (tx((a + c) / 2) - B.x0) / w * 100, y: (ty((b + d) / 2) - B.y0) / h * 100 }; }).sort((a, b) => a.y - b.y || a.x - b.x);
-  const gap = 7.6; let y = 4; for (const q of p) { q.ly = y = Math.max(q.y, y); y += gap; }
-  for (let i = p.length - 1, m = 96; i >= 0; i--) { p[i].ly = Math.min(p[i].ly, m); m = p[i].ly - gap; }
+  const gap = Math.min(7.6, 92 / p.length); let y = 3; for (const q of p) { q.ly = y = Math.max(q.y, y); y += gap; }
+  for (let i = p.length - 1, m = 97; i >= 0; i--) { p[i].ly = Math.min(p[i].ly, m); m = p[i].ly - gap; }
   for (const q of p) {
     const l = document.createElementNS(NS, 'path'); l.setAttribute('d', `M33 ${q.ly}L${q.x} ${q.y}`); svg.append(l);
     const dot = el('i', null, { class: 'dot', 'data-dot': q.s.id }); dot.style.left = q.x + '%'; dot.style.top = q.y + '%';

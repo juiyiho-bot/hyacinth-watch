@@ -360,7 +360,7 @@ const VIDEOS = {
     { id: '0Qeh1Cnx2P8', t: '排水溝被「布袋蓮吞沒」，長滿如大草原', by: '中視新聞《生活一把罩》，2023 年', d: '高雄林園區的排水溝整段長滿布袋蓮，從橋上看像一片草原。' },
   ],
   more: [
-    { id: 'miDLj9QWWGQ', t: '魚暴斃扯布袋蓮氾濫', by: '台視新聞，約 2024 年', d: '臺中大里頭汴坑溪大量魚群死亡，環保局檢測後認為與布袋蓮氾濫、水中含氧量過低有關。' },
+    { id: 'miDLj9QWWGQ', t: '魚暴斃扯布袋蓮氾濫', by: '台視新聞，約 2024 年', d: '臺中大里頭汴坑溪大量魚群死亡，環保局起初認為是布袋蓮氾濫造成缺氧，後來查出上游食品工廠排放廢水。' },
     { id: 'ZpzegflP0O0', t: '直擊驚人布袋蓮河，恐釀蚵、文蛤大量死亡', by: '台視新聞，約 2017 年', d: '彰化的河道被布袋蓮蓋滿，報導指出可能造成蚵和文蛤大量死亡。' },
     { id: '9QY-JB9iulc', t: '布袋蓮在灌溉溝渠與水庫內之入侵與防治', by: '農業藥物試驗所，1997 年製作', d: '五分鐘短片，介紹布袋蓮如何入侵溝渠與水庫，以及防治方法。' },
   ],
@@ -416,9 +416,10 @@ const roChart = new ResizeObserver(() => { chart(); S.view?.fit ? home() : paint
   if (!S.index) { $('empty').textContent = '讀不到資料檔。請用網頁伺服器開啟，不要直接點兩下 index.html。'; $('empty').hidden = false; $('panel').hidden = true; return; }
   if (location.hash === '#weekly') page('weekly');
   $('demoBar').hidden = !S.index.demo || document.querySelector('main').hidden; $('baseRow').hidden = S.index.demo; defaults();
-  $('site').replaceChildren(...S.index.sites.map(s => el('option', s.name + (s.count ? '' : '　尚無影像'), { value: s.id })));
+  const grp = new Map(); for (const s of S.index.sites) { const k = s.area || '其他'; if (!grp.has(k)) grp.set(k, el('optgroup', null, { label: k })); grp.get(k).append(el('option', s.name + (s.count ? '' : '　尚無影像'), { value: s.id })); }
+  $('site').replaceChildren(...grp.values());
   for (const s of S.index.sites) { if (s.id === 'demo') continue; const d = el('div'); d.append(el('b', `${s.name}（${s.area}）`), el('div', s.note));
     if (s.domain_m2) d.append(el('div', `監測水域 ${ha(s.domain_m2)}，已收錄 ${s.count} 期影像`)); if (/^https:/.test(s.source)) d.append(el('a', '資料出處', { href: s.source, target: '_blank', rel: 'noopener' })); $('siteTable').append(d); }
-  const first = S.index.sites.find(s => s.count) || S.index.sites[0]; $('site').value = first.id; await openSite(first.id);
+  const first = S.index.sites.find(s => s.id === 'demo') || S.index.sites.find(s => s.id === 'donggang' && s.count) || S.index.sites.find(s => s.count) || S.index.sites[0]; $('site').value = first.id; await openSite(first.id);
 })();
 }

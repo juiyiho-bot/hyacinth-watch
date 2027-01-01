@@ -191,7 +191,7 @@ def test_config():
     c = json.loads((update.HERE / "sites.json").read_text("utf-8"))
     assert len({s["id"] for s in c["sites"]}) == len(c["sites"])
     for s in c["sites"]:
-        w, so, e, n = s["bbox"]; assert 119 < w < e < 122 and 21 < so < n < 24
+        w, so, e, n = s["bbox"]; assert 119 < w < e < 122 and 21 < so < n < 25.5
 
 
 if __name__ == "__main__":

@@ -92,7 +92,7 @@ def run_site(site, cfg, out, start, end, find=search, reader=update.read_asset, 
         clear, rejected, old = {}, {}, {}
     rivers = update.load_mask(site["id"], g)
     reach = site.get("corridor_m", cfg["corridor_m"]) / 10
-    dist = nd.distance_transform_edt(~rivers); around, keep = dist <= reach, dist <= reach + 15
+    dist = nd.distance_transform_edt(~rivers); around, keep = dist <= reach, dist <= reach + update.HIST_PX
     near = dist <= update.NEAR_PX
     days = find(site["bbox"], start, end)
     todo = [d for d in days if d not in clear]

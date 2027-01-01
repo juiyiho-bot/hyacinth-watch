@@ -11,6 +11,7 @@ HERE = pathlib.Path(__file__).parent
 MASKS = HERE.parent / "web/masks"
 API = "https://earth-search.aws.element84.com/v1/search"
 COLLECTION = "sentinel-2-c1-l2a"
+HIST_PX = 3                           # 十年影像的指標只留監測範圍外 30 公尺
 NEAR_PX = 80                          # 指標影像只保留河道外 800 公尺內，控制網站容量
 METHOD = 3                            # 監測範圍的算法版本，改算法時加 1
 BANDS = ("blue", "green", "red", "nir", "swir16")
@@ -138,6 +139,10 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
         from scipy import ndimage as nd
         reach = site.get("corridor_m", cfg["corridor_m"]) / 10
         away = nd.distance_transform_edt(~mask); around, near = away <= reach, away <= NEAR_PX
+        if old.get("hist_px") != HIST_PX:                    # 修剪先前存的十年影像；監測範圍內的值不變
+            for f in (folder / "hist").glob("*_idx.png"):
+                a = np.array(Image.open(f)); a[away > reach + HIST_PX] = 0
+                Image.fromarray(a).save(f, optimize=True)
 
     for day, items in find(site["bbox"], start, end, cfg["max_tile_cloud"]).items():
         if day in checked:
@@ -196,7 +201,7 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
             if s["clear"] < cfg["min_clear"] or "bad" in s:
                 s["cover"] = None     # 河面被雲遮太多或影像品質不佳，不列入曲線
     meta = {**{k: site[k] for k in ("id", "name", "area", "bbox", "note", "source")}, "grid": g,
-            "method": METHOD, "trimmed": mask is not None, "domain_type": kind,
+            "method": METHOD, "trimmed": mask is not None, "hist_px": HIST_PX, "domain_type": kind,
             "domain_m2": int(domain.sum()) * g["px_m2"], "scenes": ordered, "checked": sorted(checked)}
     meta_f.write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
     return meta
