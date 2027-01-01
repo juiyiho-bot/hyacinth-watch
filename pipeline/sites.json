@@ -29,21 +29,21 @@
    "name": "青草湖與客雅溪",
    "area": "新竹市",
    "bbox": [120.955, 24.762, 120.985, 24.786],
-   "note": "青草湖每年春夏長滿布袋蓮，市府說明來自上游的客雅溪。上游入湖段由影像描繪，不是官方圖資。",
+   "note": "青草湖每年春夏長滿布袋蓮，市府說明來自上游的客雅溪。湖面和上游入湖段由影像描繪，不是官方圖資。",
    "source": "https://news.ltn.com.tw/news/HsinchuCity/paper/1697538",
-   "rivers": ["青草湖"],
+   "rivers": [],
    "corridor_m": 50,
    "fixed": true
   },
   {
-   "id": "touban",
-   "name": "頭汴坑溪（大里）",
+   "id": "wuqi",
+   "name": "梧棲大排",
    "area": "臺中市",
-   "bbox": [120.68, 24.085, 120.735, 24.125],
-   "note": "2024 年魚群死亡事件時河面有布袋蓮，環保局當時要求檢討清除機制。",
-   "source": "https://news.ltn.com.tw/news/life/breakingnews/4644525",
-   "rivers": ["頭汴坑溪(南溪)"],
-   "corridor_m": 60
+   "bbox": [120.51, 24.225, 120.57, 24.28],
+   "note": "2015 年中華路橋至下厝橋一帶布滿布袋蓮；早年豪雨曾把整批布袋蓮沖進臺中港。河道圖資未收錄，位置由衛星影像描繪。",
+   "source": "https://e-info.org.tw/node/105579",
+   "rivers": [],
+   "corridor_m": 30
   },
   {
    "id": "maoluo",

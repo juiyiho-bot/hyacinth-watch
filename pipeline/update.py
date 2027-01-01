@@ -2,7 +2,7 @@
 
 python pipeline/update.py --out web/data [--site donggang] [--days 60]
 """
-import argparse, datetime as dt, json, pathlib, time, urllib.parse, urllib.request
+import shutil, argparse, datetime as dt, json, pathlib, time, urllib.parse, urllib.request
 import numpy as np
 from PIL import Image
 import core
@@ -199,6 +199,10 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
         s["img"] = False              # 舊影像移除，統計值保留
         for suffix in ("idx.png", "rgb.jpg"):
             (folder / f"{s['date']}_{suffix}").unlink(missing_ok=True)
+    live = {s["date"] for s in ordered if s["img"]}
+    for f in folder.glob("20*_*"):    # 範圍改過時，舊網格留下的影像
+        if f.name[:10] not in live:
+            f.unlink()
     meta = {**{k: site[k] for k in ("id", "name", "area", "bbox", "note", "source")}, "grid": g,
             "method": METHOD, "trimmed": mask is not None, "hist_px": HIST_PX, "domain_type": kind,
             "domain_m2": int(domain.sum()) * g["px_m2"], "scenes": ordered, "checked": sorted(checked)}
@@ -237,6 +241,10 @@ def main():
         except Exception as e:
             failed.append(s["name"]); print(f"  失敗：{type(e).__name__} {e}")
     a.out.mkdir(parents=True, exist_ok=True)
+    if not a.site:                    # 已從 sites.json 移除的河段
+        for f in a.out.glob("*/site.json"):
+            if f.parent.name not in {s["id"] for s in conf["sites"]}:
+                shutil.rmtree(f.parent)
     write_index(conf, a.out)
     if todo and len(failed) == len(todo):
         raise SystemExit("所有河段都更新失敗")
