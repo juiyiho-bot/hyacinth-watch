@@ -38,6 +38,8 @@ jobs:
           git add -A && git commit -qm "更新監測資料"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
           rm -rf .git
+      - name: 檢查網站容量
+        run: M=$(du -sm web | cut -f1); echo "網站共 ${M} MB"; if [ "$M" -gt 950 ]; then echo "::warning::網站 ${M} MB，接近 GitHub Pages 1 GB 上限"; fi
       - uses: actions/upload-pages-artifact@v3
         with: {path: web}
       - id: deploy

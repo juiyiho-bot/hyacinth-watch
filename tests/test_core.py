@@ -173,6 +173,18 @@ def test_fixed_channel_added_later():
     assert a["domain_type"] == "auto" and b["domain_type"] == "polygon" and b["domain_m2"] > 0 and b["scenes"][0]["cover"] == 1
 
 
+def test_many_scenes_at_once():
+    """首次就抓到超過上限的影像：舊影像移除，但統計值要保留。"""
+    site = {"id": "_m", "name": "t", "area": "", "bbox": [120.0, 22.0, 120.01, 22.01], "note": "", "source": ""}
+    land = dict(zip(update.BANDS, (.04, .08, .06, .02, .01)))
+    rd = lambda a, g, cat=False: (np.full((g["h"], g["w"]), 6 if cat else land[a]).astype("uint8" if cat else "float32"), np.ones((g["h"], g["w"]), bool))
+    find = lambda *_: {f"2026-01-0{i}": [{"id": "x", "assets": {n: n for n in (*update.BANDS, "scl")}}] for i in (1, 2, 3, 4)}
+    with tempfile.TemporaryDirectory() as t:
+        m = update.update_site(site, {**CFG, "max_images": 2}, pathlib.Path(t), None, None, find, rd)
+        assert [s["img"] for s in m["scenes"]] == [False, False, True, True] and all("cover" in s for s in m["scenes"])
+        assert len(list(pathlib.Path(t).glob("_m/*_rgb.jpg"))) == 2
+
+
 def test_weekly():
     import weekly
     day = lambda i: (weekly.dt.date(2026, 1, 5) + weekly.dt.timedelta(7 * i)).isoformat()

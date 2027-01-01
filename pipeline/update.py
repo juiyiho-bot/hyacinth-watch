@@ -171,11 +171,6 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
 
     ordered = [scenes[d] for d in sorted(scenes)]
     held = [s for s in ordered if s["img"]]
-    for s in held[:-cfg["max_images"]]:
-        s["img"] = False              # 舊影像移除，統計值保留
-        for suffix in ("idx.png", "rgb.jpg"):
-            (folder / f"{s['date']}_{suffix}").unlink(missing_ok=True)
-    held = held[-cfg["max_images"]:]
     if mask is not None and not old.get("trimmed"):          # 舊影像補修剪
         for s in held:
             f = folder / f"{s['date']}_idx.png"; a = np.array(Image.open(f)); a[~near] = 0
@@ -200,6 +195,10 @@ def update_site(site, cfg, out, start, end, find=search, reader=read_asset):
             s.update(core.stats(np.array(Image.open(folder / f"{s['date']}_idx.png")), domain, cfg, g["px_m2"]))
             if s["clear"] < cfg["min_clear"] or "bad" in s:
                 s["cover"] = None     # 河面被雲遮太多或影像品質不佳，不列入曲線
+    for s in held[:-cfg["max_images"]]:
+        s["img"] = False              # 舊影像移除，統計值保留
+        for suffix in ("idx.png", "rgb.jpg"):
+            (folder / f"{s['date']}_{suffix}").unlink(missing_ok=True)
     meta = {**{k: site[k] for k in ("id", "name", "area", "bbox", "note", "source")}, "grid": g,
             "method": METHOD, "trimmed": mask is not None, "hist_px": HIST_PX, "domain_type": kind,
             "domain_m2": int(domain.sum()) * g["px_m2"], "scenes": ordered, "checked": sorted(checked)}
