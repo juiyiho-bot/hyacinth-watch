@@ -173,6 +173,20 @@ def test_fixed_channel_added_later():
     assert a["domain_type"] == "auto" and b["domain_type"] == "polygon" and b["domain_m2"] > 0 and b["scenes"][0]["cover"] == 1
 
 
+def test_weekly():
+    import weekly
+    day = lambda i: (weekly.dt.date(2026, 1, 5) + weekly.dt.timedelta(7 * i)).isoformat()
+    run = lambda v: [r["status"] for r in weekly.judge([{"date": day(i), "cover": c, "clear": k} for i, (c, k) in enumerate(v)])[1]]
+    calm = [(.01, 1)] * 20
+    assert run(calm + [(.1, 1)])[-1] == "check"                          # 第一次偏高：待複驗
+    assert run(calm + [(.1, 1), (.11, 1)])[-1] == "up"                   # 再次偏高：增加
+    assert run(calm + [(.1, .8), (.11, 1)])[-2:] == ["check", "check"]   # 有雲的那次不算複驗
+    assert run(calm + [(.1, 1), (.01, 1)])[-1] == "flat"
+    assert run([(.2, 1)] * 20 + [(.02, 1)])[-1] == "down" and run([(.2, 1)] * 20 + [(.02, .8)])[-1] == "flat"
+    s = [{"date": "2026-01-05", "cover": .1, "clear": .8}, {"date": "2026-01-07", "cover": .2, "clear": 1}, {"date": "2026-01-10", "cover": None, "clear": .2}]
+    assert weekly.best_by_week(s)[weekly.monday("2026-01-11")]["cover"] == .2
+
+
 def test_config():
     c = json.loads((update.HERE / "sites.json").read_text("utf-8"))
     assert len({s["id"] for s in c["sites"]}) == len(c["sites"])

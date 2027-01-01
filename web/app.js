@@ -376,12 +376,16 @@ function card(v) {
 for (const g of document.querySelectorAll('[data-vids]')) g.append(...VIDEOS[g.dataset.vids].map(card));
 // ---- 認識布袋蓮 ----
 function page(p) {
-  const about = p !== 'map'; $('about').hidden = p !== 'about'; $('videos').hidden = p !== 'videos'; if (p !== 'videos') for (const f of document.querySelectorAll('.vid iframe')) f.closest('.vid').replaceWith(card(f.closest('.vid').v)); document.querySelector('main').hidden = about; $('demoBar').hidden = about || !S.index?.demo;
+  const about = p !== 'map'; $('about').hidden = p !== 'about'; $('weekly').hidden = p !== 'weekly'; if (p !== 'weekly') WEEKLY.stop(); else if (S.index) WEEKLY.show(S.index, S.root, openPair); $('videos').hidden = p !== 'videos'; if (p !== 'videos') for (const f of document.querySelectorAll('.vid iframe')) f.closest('.vid').replaceWith(card(f.closest('.vid').v)); document.querySelector('main').hidden = about; $('demoBar').hidden = about || !S.index?.demo;
   document.querySelector('.site').hidden = about; $('openInfo').hidden = about;
   for (const b of document.querySelectorAll('[data-page]')) b.setAttribute('aria-pressed', b.dataset.page === p); if (about) closePlay(false);
 }
 for (const b of document.querySelectorAll('[data-page]')) b.onclick = () => { history.replaceState(null, '', b.dataset.page !== 'map' ? '#' + b.dataset.page : location.pathname + location.search); page(b.dataset.page); };
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => go(b.dataset.go);
+async function openPair(id, a, b) {
+  document.querySelector('[data-page=map]').click(); if ($('site').value !== id || !S.near) { $('site').value = id; await openSite(id); }
+  document.querySelector('[data-tab=cmp]').click(); await setMode('near', [a, b]); home();
+}
 async function go(to) {
   const [id, y] = to.split('|'); if (!S.index?.sites.some(s => s.id === id && s.count)) return;
   document.querySelector('[data-page=map]').click(); if ($('site').value !== id || !S.near) { $('site').value = id; await openSite(id); }
@@ -402,7 +406,7 @@ async function go(to) {
     ${spike.map(f => petals(...f)).join('')}${spike.map(f => eye(...f)).join('')}
     ${tag(300, 52, '淡紫色花，上瓣有黃斑', 226, 52)}${tag(330, 120, '葉柄膨大，像葫蘆', 246, 214)}${tag(292, 398, '匍匐莖長出新株', 306, 284)}${tag(128, 398, '鬚根懸在水中', 176, 345, 'end')}`;
   $('growBars').innerHTML = [0, 1, 2, 3, 4, 5].map(i => `<div>第 ${i * 12} 天<span><i style="width:${2 ** i / 32 * 72}%"></i>${(100 * 2 ** i).toLocaleString()} 平方公尺</span></div>`).join('');
-  if (['#about', '#videos'].includes(location.hash)) page(location.hash.slice(1));
+  if (['#about', '#videos', '#weekly'].includes(location.hash)) page(location.hash.slice(1));
 }
 const roChart = new ResizeObserver(() => { chart(); S.view?.fit ? home() : paint(); }); roChart.observe($('chart')); roChart.observe($('map'));
 (async () => {
@@ -410,7 +414,8 @@ const roChart = new ResizeObserver(() => { chart(); S.view?.fit ? home() : paint
   // 有真實資料就用真實資料；還沒更新過（或網址加 ?demo）才顯示模擬資料
   for (const root of new URLSearchParams(location.search).has('demo') ? ['demo-data'] : ['data', 'demo-data']) { try { const r = await fetch(root + '/index.json', { cache: 'no-cache' }); if (r.ok) { S.index = await r.json(); S.root = root; break; } } catch {} }
   if (!S.index) { $('empty').textContent = '讀不到資料檔。請用網頁伺服器開啟，不要直接點兩下 index.html。'; $('empty').hidden = false; $('panel').hidden = true; return; }
-  $('demoBar').hidden = !S.index.demo || !$('about').hidden; $('baseRow').hidden = S.index.demo; defaults();
+  if (location.hash === '#weekly') page('weekly');
+  $('demoBar').hidden = !S.index.demo || document.querySelector('main').hidden; $('baseRow').hidden = S.index.demo; defaults();
   $('site').replaceChildren(...S.index.sites.map(s => el('option', s.name + (s.count ? '' : '　尚無影像'), { value: s.id })));
   for (const s of S.index.sites) { if (s.id === 'demo') continue; const d = el('div'); d.append(el('b', `${s.name}（${s.area}）`), el('div', s.note));
     if (s.domain_m2) d.append(el('div', `監測水域 ${ha(s.domain_m2)}，已收錄 ${s.count} 期影像`)); if (/^https:/.test(s.source)) d.append(el('a', '資料出處', { href: s.source, target: '_blank', rel: 'noopener' })); $('siteTable').append(d); }

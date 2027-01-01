@@ -212,6 +212,8 @@ def write_index(conf, out, demo=False):
     (out / "index.json").write_text(json.dumps(
         {"demo": demo, "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
          "settings": conf["settings"], "sites": rows}, ensure_ascii=False, indent=1), "utf-8")
+    import weekly
+    weekly.build(conf, out)
 
 
 def main():

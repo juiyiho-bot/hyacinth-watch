@@ -11,7 +11,7 @@
 <header>
   <svg viewBox="0 0 40 40" aria-hidden="true"><g fill="#c9b8f2"><ellipse cx="20" cy="9" rx="5" ry="8"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(60 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(120 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(180 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(240 20 20)"/><ellipse cx="20" cy="9" rx="5" ry="8" transform="rotate(300 20 20)"/></g><ellipse cx="20" cy="10" rx="2.2" ry="4" fill="#ffd23f"/></svg>
   <h1>南部布袋蓮觀測站</h1>
-  <nav><button data-page="map" aria-pressed="true">監測地圖</button><button data-page="about" aria-pressed="false">認識布袋蓮</button><button data-page="videos" aria-pressed="false">淹水影片</button></nav>
+  <nav><button data-page="map" aria-pressed="true">監測地圖</button><button data-page="weekly" aria-pressed="false">每週追蹤</button><button data-page="about" aria-pressed="false">認識布袋蓮</button><button data-page="videos" aria-pressed="false">淹水影片</button></nav>
   <label class="site">河段 <select id="site"></select></label>
   <button id="openInfo">資料與方法</button>
 </header>
@@ -95,6 +95,30 @@
     </div>
   </div>
 </main>
+<article id="weekly" class="page" hidden>
+  <div class="wkTop">
+    <h2 id="wkTitle">每週追蹤</h2>
+    <p id="wkSay" role="status">載入中</p>
+    <div id="wkCtl" hidden><button id="wkPrev" aria-label="前一週">‹</button><input type="range" id="wkSeek" min="0" value="0" aria-label="選擇週次"><button id="wkNext" aria-label="後一週">›</button><button id="wkPlay">逐週播放</button></div>
+    <p id="wkOld" hidden>已經超過 6 天沒有更新，自動更新可能停止了。</p>
+  </div>
+  <div id="wkBody" hidden>
+    <div><div id="wkMap"></div><p class="hint">底圖：內政部國土測繪中心</p></div>
+    <div class="wkList"><table><thead><tr><th>狀態</th><th>河段</th><th class="num">覆蓋率</th><th class="num">較近期（百分點）</th><th>影像日期</th></tr></thead><tbody id="wkRows"></tbody></table><p class="hint" id="wkWhen"></p></div>
+  </div>
+  <div id="wkDetail" hidden>
+    <h3 id="wkName"></h3><p id="wkText"></p>
+    <div class="wkAct"><button id="wkOpen">在監測地圖比對這兩期</button><label class="check" id="wkOverRow"><input type="checkbox" id="wkOver" checked> 疊上漂浮植生判釋</label></div>
+    <div id="wkPics"></div>
+    <div class="chartHead"><b>近一年每週覆蓋率</b><span class="mute">虛線是過去各年同月的通常值，空心點是部分有雲</span></div><svg id="wkLine" role="img" aria-label="近一年每週覆蓋率"></svg>
+  </div>
+  <div id="wkYear" hidden>
+    <h3>全部河段，近一年逐週</h3><p>顏色愈深覆蓋率愈高，空格是那一週沒有清楚影像。有框的是增加或待複驗。點格子可以回看那一週。</p>
+    <div id="wkGridBox"><div id="wkGrid"></div></div>
+    <h3>狀態怎麼判定</h3>
+    <ul><li>每週挑河面最清楚的一張，和前三次清楚觀測的中位數比較。</li><li>相差超過該河段平常的週間波動（至少 3 個百分點）才算變化。</li><li>第一次偏高，或河面有一成以上被雲遮住，標「待複驗」；下一次清楚影像仍偏高才標「增加」。</li><li>這是衛星判釋，無法分辨布袋蓮和其他漂浮植物，門檻也還沒用現地資料校正。派工前請先看影像或到現場確認。</li></ul>
+  </div>
+</article>
 <article id="about" class="page" hidden>
   <section class="hero">
     <div>
@@ -188,6 +212,6 @@
   <h3>監測河段</h3><div id="siteTable"></div>
   <p class="hint">介面構想參考 LTSER 花蓮站「鳳林地景觀測站」，程式為重新撰寫。底圖：內政部國土測繪中心。</p>
 </dialog>
-<script src="core.js"></script><script src="app.js"></script>
+<script src="core.js"></script><script src="weekly.js"></script><script src="app.js"></script>
 </body>
 </html>

@@ -34,5 +34,8 @@ with sync_playwright() as p:
     for s in json.loads((web / "demo-data/index.json").read_text("utf-8"))["sites"][1:]:
         pg.select_option("#site", s["id"]); pg.wait_for_function("n=>document.querySelector('#empty b')?.textContent===n", arg=s["name"]); pg.wait_for_timeout(250); pg.locator("#map").screenshot(path=shots / f"m_{s['id']}.png")
     pg.select_option("#site", "demo"); pg.wait_for_selector("#kpi b"); print("ok 各河段範圍圖、切回示範")
+    pg.click("[data-page=weekly]"); pg.wait_for_selector("#wkRows tr"); n = pg.locator("#wkRows tr").count(); last = pg.inner_text("#wkTitle"); pg.wait_for_selector("#wkPics canvas")
+    pg.click("#wkPrev"); assert pg.inner_text("#wkTitle") != last; pg.click("#wkNext"); assert pg.inner_text("#wkTitle") == last; pg.click("#wkRows tr:first-child .nm"); pg.wait_for_timeout(300); pg.screenshot(path=shots / "6.png")
+    pg.click("#wkOpen"); pg.wait_for_function("document.getElementById('tagB').textContent"); assert pg.is_visible("main"); print("ok 每週追蹤", n, "個河段")
     m = b.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark"); m.goto(f"http://127.0.0.1:{srv.server_port}/?demo"); m.wait_for_selector("#kpi b"); m.wait_for_timeout(400); m.screenshot(path=shots / "5.png", full_page=True)
     assert m.evaluate("document.documentElement.scrollWidth") <= 390; assert not errs, errs; print("ok 手機版、無程式錯誤")
