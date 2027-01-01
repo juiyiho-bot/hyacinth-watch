@@ -37,5 +37,7 @@ with sync_playwright() as p:
     pg.click("[data-page=weekly]"); pg.wait_for_selector("#wkRows tr"); n = pg.locator("#wkRows tr").count(); last = pg.inner_text("#wkTitle"); pg.wait_for_selector("#wkPics canvas")
     pg.click("#wkPrev"); assert pg.inner_text("#wkTitle") != last; pg.click("#wkNext"); assert pg.inner_text("#wkTitle") == last; pg.click("#wkRows tr:first-child .nm"); pg.wait_for_timeout(300); pg.screenshot(path=shots / "6.png")
     pg.click("#wkOpen"); pg.wait_for_function("document.getElementById('tagB').textContent"); assert pg.is_visible("main"); print("ok 每週追蹤", n, "個河段")
+    w = b.new_page(viewport={"width": 1200, "height": 800}); w.goto(f"http://127.0.0.1:{srv.server_port}/?demo#weekly"); w.wait_for_selector("#wkRows tr"); w.wait_for_timeout(500); w.click("[data-page=map]"); w.wait_for_timeout(700)
+    assert w.evaluate("(()=>{const c=document.getElementById('cv'),d=c.getContext('2d').getImageData(c.width>>2,c.height>>1,1,1).data;return d[3]})()") == 255; print("ok 從每週追蹤進站再切到地圖")
     m = b.new_page(viewport={"width": 390, "height": 844}, color_scheme="dark"); m.goto(f"http://127.0.0.1:{srv.server_port}/?demo"); m.wait_for_selector("#kpi b"); m.wait_for_timeout(400); m.screenshot(path=shots / "5.png", full_page=True)
     assert m.evaluate("document.documentElement.scrollWidth") <= 390; assert not errs, errs; print("ok 手機版、無程式錯誤")

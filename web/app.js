@@ -408,7 +408,7 @@ async function go(to) {
   $('growBars').innerHTML = [0, 1, 2, 3, 4, 5].map(i => `<div>第 ${i * 12} 天<span><i style="width:${2 ** i / 32 * 72}%"></i>${(100 * 2 ** i).toLocaleString()} 平方公尺</span></div>`).join('');
   if (['#about', '#videos', '#weekly'].includes(location.hash)) page(location.hash.slice(1));
 }
-const roChart = new ResizeObserver(() => { chart(); S.view?.fit ? home() : paint(); }); roChart.observe($('chart')); roChart.observe($('map'));
+const roChart = new ResizeObserver(() => { chart(); !S.view || S.view.fit ? home() : paint(); }); roChart.observe($('chart')); roChart.observe($('map'));
 (async () => {
   try { S.list = JSON.parse(localStorage.getItem(KEY)) || []; } catch {} showList();
   // 有真實資料就用真實資料；還沒更新過（或網址加 ?demo）才顯示模擬資料
